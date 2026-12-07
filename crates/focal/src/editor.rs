@@ -38,7 +38,7 @@ use gpui_kit::{
 
 use crate::accessibility::{A11yDocument, A11ySource, RunIds};
 use crate::document::{self, Document, Stamp};
-use crate::mac::{CloseQuestion, SaveAnswer};
+use crate::platform::{CloseQuestion, SaveAnswer};
 use crate::settings::{FocusUnit, Settings};
 use crate::spell::{GrammarIssue, SpellChecker};
 use crate::theme::{BOLD_PROSE_FONT, DIMMED, PROSE_FONT, Theme, Typography};
@@ -238,14 +238,13 @@ const TOAST_FOR: Duration = Duration::from_millis(2500);
 /// Editors and agents write in bursts; wait this long before reloading.
 const RELOAD_SETTLE: Duration = Duration::from_millis(50);
 
+#[allow(clippy::too_many_lines)]
 pub fn bind_keys(cx: &mut App) {
     let context = Some(CONTEXT);
     cx.bind_keys([
         KeyBinding::new("backspace", Backspace, context),
         KeyBinding::new("shift-backspace", Backspace, context),
         KeyBinding::new("delete", Delete, context),
-        KeyBinding::new("alt-backspace", DeleteWordBack, context),
-        KeyBinding::new("cmd-backspace", DeleteToVisualLineStart, context),
         KeyBinding::new("left", Left, context),
         KeyBinding::new("right", Right, context),
         KeyBinding::new("up", Up, context),
@@ -254,67 +253,114 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-right", SelectRight, context),
         KeyBinding::new("shift-up", SelectUp, context),
         KeyBinding::new("shift-down", SelectDown, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("alt-backspace", DeleteWordBack, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-backspace", DeleteToVisualLineStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("alt-left", WordLeft, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("alt-right", WordRight, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("alt-shift-left", SelectWordLeft, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("alt-shift-right", SelectWordRight, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-left", VisualLineStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-right", VisualLineEnd, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("home", LineStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("end", LineEnd, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-shift-left", SelectVisualLineStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-shift-right", SelectVisualLineEnd, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-up", DocStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-down", DocEnd, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-shift-up", SelectDocStart, context),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-shift-down", SelectDocEnd, context),
-        KeyBinding::new("cmd-a", SelectAll, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-backspace", DeleteWordBack, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-shift-backspace", DeleteToVisualLineStart, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-left", WordLeft, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-right", WordRight, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-shift-left", SelectWordLeft, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-shift-right", SelectWordRight, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("home", VisualLineStart, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("end", VisualLineEnd, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("shift-home", SelectVisualLineStart, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("shift-end", SelectVisualLineEnd, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-home", DocStart, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-end", DocEnd, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-shift-home", SelectDocStart, context),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-shift-end", SelectDocEnd, context),
+        KeyBinding::new("secondary-a", SelectAll, context),
         KeyBinding::new("enter", Newline, context),
         KeyBinding::new("shift-enter", PlainNewline, context),
         KeyBinding::new("tab", Indent, context),
         KeyBinding::new("shift-tab", Outdent, context),
-        KeyBinding::new("cmd-c", Copy, context),
-        KeyBinding::new("cmd-x", Cut, context),
-        KeyBinding::new("cmd-v", Paste, context),
-        KeyBinding::new("cmd-alt-shift-v", PasteAsPlainText, context),
-        KeyBinding::new("cmd-alt-down", NextChange, context),
-        KeyBinding::new("cmd-alt-up", PreviousChange, context),
-        KeyBinding::new("cmd-alt-m", AddNote, context),
+        KeyBinding::new("secondary-c", Copy, context),
+        KeyBinding::new("secondary-x", Cut, context),
+        KeyBinding::new("secondary-v", Paste, context),
+        KeyBinding::new("secondary-alt-shift-v", PasteAsPlainText, context),
+        KeyBinding::new("secondary-alt-down", NextChange, context),
+        KeyBinding::new("secondary-alt-up", PreviousChange, context),
+        KeyBinding::new("secondary-alt-m", AddNote, context),
         KeyBinding::new("escape", CancelNote, Some("FocalNote > Input")),
         // Only while changes show, with Focal's own keys, and nothing else
         // (the find bar, a cell, Vim or Helix) wants Esc.
         KeyBinding::new("escape", DismissChanges, Some("FocalEditor && changes")),
-        KeyBinding::new("cmd-z", Undo, context),
-        KeyBinding::new("cmd-shift-z", Redo, context),
-        KeyBinding::new("cmd-s", Save, context),
-        KeyBinding::new("cmd-b", Bold, context),
-        KeyBinding::new("cmd-i", Italic, context),
-        KeyBinding::new("cmd-shift-h", Highlight, context),
-        KeyBinding::new("cmd-alt-r", ShowInFinder, context),
-        KeyBinding::new("cmd-shift-x", Strikethrough, context),
-        KeyBinding::new("cmd-e", InlineCode, context),
-        KeyBinding::new("cmd-k", InsertLink, context),
-        KeyBinding::new("cmd-shift-e", ExportHtml, context),
-        // ⌘P opens Quick Open, as in code editors.
-        KeyBinding::new("cmd-alt-p", Print, context),
-        KeyBinding::new("cmd-alt-shift-c", CopyHtml, context),
-        KeyBinding::new("cmd-enter", OpenLink, context),
-        KeyBinding::new("cmd-y", ViewImage, context),
-        KeyBinding::new("cmd-0", SetHeading(0), context),
-        KeyBinding::new("cmd-1", SetHeading(1), context),
-        KeyBinding::new("cmd-2", SetHeading(2), context),
-        KeyBinding::new("cmd-3", SetHeading(3), context),
-        KeyBinding::new("cmd-4", SetHeading(4), context),
-        KeyBinding::new("cmd-5", SetHeading(5), context),
-        KeyBinding::new("cmd-6", SetHeading(6), context),
-        KeyBinding::new("cmd-d", ToggleFocusMode, context),
-        KeyBinding::new("cmd-w", CloseWindow, context),
-        KeyBinding::new("cmd-q", Quit, None),
+        KeyBinding::new("secondary-z", Undo, context),
+        KeyBinding::new("secondary-shift-z", Redo, context),
+        KeyBinding::new("secondary-s", Save, context),
+        KeyBinding::new("secondary-b", Bold, context),
+        KeyBinding::new("secondary-i", Italic, context),
+        KeyBinding::new("secondary-shift-h", Highlight, context),
+        KeyBinding::new("secondary-alt-r", ShowInFinder, context),
+        KeyBinding::new("secondary-shift-x", Strikethrough, context),
+        KeyBinding::new("secondary-e", InlineCode, context),
+        KeyBinding::new("secondary-k", InsertLink, context),
+        KeyBinding::new("secondary-shift-e", ExportHtml, context),
+        // ⌘P / Ctrl+P opens Quick Open, as in code editors.
+        KeyBinding::new("secondary-alt-p", Print, context),
+        KeyBinding::new("secondary-alt-shift-c", CopyHtml, context),
+        KeyBinding::new("secondary-enter", OpenLink, context),
+        KeyBinding::new("secondary-y", ViewImage, context),
+        KeyBinding::new("secondary-0", SetHeading(0), context),
+        KeyBinding::new("secondary-1", SetHeading(1), context),
+        KeyBinding::new("secondary-2", SetHeading(2), context),
+        KeyBinding::new("secondary-3", SetHeading(3), context),
+        KeyBinding::new("secondary-4", SetHeading(4), context),
+        KeyBinding::new("secondary-5", SetHeading(5), context),
+        KeyBinding::new("secondary-6", SetHeading(6), context),
+        KeyBinding::new("secondary-d", ToggleFocusMode, context),
+        KeyBinding::new("secondary-w", CloseWindow, context),
+        KeyBinding::new("secondary-q", Quit, None),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, context),
         KeyBinding::new("escape", CellExit, Some(CELL_CONTEXT)),
         // The document's undo, not the input's: a cell edit rewrites the table.
-        KeyBinding::new("cmd-z", Undo, Some(CELL_CONTEXT)),
-        KeyBinding::new("cmd-shift-z", Redo, Some(CELL_CONTEXT)),
+        KeyBinding::new("secondary-z", Undo, Some(CELL_CONTEXT)),
+        KeyBinding::new("secondary-shift-z", Redo, Some(CELL_CONTEXT)),
         KeyBinding::new("tab", CellNext, Some(CELL_CONTEXT)),
         KeyBinding::new("shift-tab", CellPrevious, Some(CELL_CONTEXT)),
         KeyBinding::new("enter", CellBelow, Some(CELL_CONTEXT)),
@@ -947,7 +993,7 @@ impl Editor {
         };
         cx.spawn(async move |this, cx| {
             let html = html.await;
-            cx.update(|_| crate::mac::copy_html(&html, &plain));
+            cx.update(|_| crate::platform::copy_html(&html, &plain));
             this.update(cx, |this, cx| this.tell(what, cx)).ok();
         })
         .detach();
@@ -2167,18 +2213,10 @@ impl Editor {
         self.apply(change, cx);
     }
 
-    /// Shows the file in a Finder window, selected.
-    fn show_in_finder(&mut self, _: &ShowInFinder, _: &mut Window, _: &mut Context<Self>) {
-        if let Some(path) = self.path()
-            && let Err(error) = std::process::Command::new("open")
-                .arg("-R")
-                .arg(path)
-                .spawn()
-        {
-            eprintln!(
-                "focal: could not show {} in Finder: {error}",
-                path.display()
-            );
+    /// Shows the file in Finder (macOS) or the system file manager (Linux).
+    fn show_in_finder(&mut self, _: &ShowInFinder, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.path().map(std::path::Path::to_path_buf) {
+            crate::platform::reveal_file(&path, cx);
         }
     }
 
@@ -2516,7 +2554,7 @@ impl Editor {
         };
         let title = self.title();
         cx.spawn_in(window, async move |this, cx| {
-            match crate::mac::ask_on_close(question, &title) {
+            match crate::platform::ask_on_close(question, &title) {
                 SaveAnswer::Save => this
                     .update_in(cx, |this, window, cx| match question {
                         CloseQuestion::Conflict => {
@@ -3057,7 +3095,7 @@ impl Editor {
             Hit::Text { offset } => offset,
         };
         self.grid = None;
-        if event.modifiers.platform && self.follow_link(offset, cx) {
+        if event.modifiers.secondary() && self.follow_link(offset, cx) {
             return;
         }
         let granularity = match event.click_count {
@@ -3572,7 +3610,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         let row = self.snapshot.rows.get(ix).copied().unwrap_or(Row::Line(0));
         let last = ix + 1 == self.snapshot.rows.len();
         let content = match row {
@@ -3773,7 +3811,7 @@ impl Editor {
             }
         }
         let dark = matches!(
-            window.appearance(),
+            crate::settings::effective_appearance(window, cx),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
         let runs = self
@@ -4816,7 +4854,7 @@ impl Focusable for Editor {
 impl Render for Editor {
     #[allow(clippy::too_many_lines)]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         self.pixel_scale = window.scale_factor() / gpui_kit::SMOOTH_SVG_SCALE_FACTOR;
         self.keep_revealing(window);
         self.keep_centering(window);

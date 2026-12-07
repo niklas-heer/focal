@@ -40,7 +40,7 @@ impl Workspace {
 
     fn delete_all_notes(&mut self, cx: &mut Context<Self>) {
         let count = self.editor.read(cx).notes().len();
-        let confirmed = crate::mac::confirm(
+        let confirmed = crate::platform::confirm(
             &format!("Delete all {count} review notes?"),
             "They are removed from the notes file beside the document.",
             "Delete All",

@@ -191,14 +191,13 @@ pub fn save_to(saved: &Saved, path: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `~/Library/Application Support/Focal/window.json`.
+/// `window.json` in Focal's data directory.
 fn path() -> Option<PathBuf> {
     // Tests never touch the user's frame, as the settings tests don't.
     if cfg!(test) {
         return None;
     }
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Focal/window.json"))
+    Some(crate::platform::data_dir()?.join("window.json"))
 }
 
 /// The frame saved by the last session, if any.

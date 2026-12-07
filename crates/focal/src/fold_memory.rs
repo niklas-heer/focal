@@ -82,11 +82,10 @@ fn save(file: &Path, files: &BTreeMap<String, (u64, HashMap<String, bool>)>) -> 
     Ok(())
 }
 
-/// Loads the memory from Application Support.
+/// Loads the memory from Focal's data directory.
 pub fn init(cx: &mut App) {
-    if let Some(home) = std::env::var_os("HOME") {
-        let file = PathBuf::from(home).join("Library/Application Support/Focal/folds.json");
-        cx.set_global(FoldMemory::load_from(&file));
+    if let Some(dir) = crate::platform::data_dir() {
+        cx.set_global(FoldMemory::load_from(&dir.join("folds.json")));
     }
 }
 

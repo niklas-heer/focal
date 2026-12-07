@@ -3,6 +3,7 @@
 
 use gpui_kit::{App, Menu, MenuItem, OsAction, actions};
 
+#[cfg(target_os = "macos")]
 use crate::cli_install::{InstallCommand, UninstallCommand};
 use crate::editor::{
     Bold, CloseWindow, Copy, CopyHtml, Cut, ExportHtml, ExportPdf, Highlight, InlineCode,
@@ -68,25 +69,35 @@ pub fn init(cx: &mut App) {
 /// Builds the menu bar, again whenever Open Recent changes.
 #[allow(clippy::too_many_lines)]
 pub fn set_menus(cx: &mut App) {
+    let mut focal_items = vec![
+        MenuItem::action("About Focal", AboutFocal),
+        update_item(cx).1,
+        MenuItem::separator(),
+        MenuItem::action("Settings…", OpenSettings),
+    ];
+    #[cfg(target_os = "macos")]
+    {
+        focal_items.push(MenuItem::separator());
+        focal_items.push(MenuItem::action(
+            "Install Command Line Tool…",
+            InstallCommand,
+        ));
+        focal_items.push(MenuItem::action(
+            "Uninstall Command Line Tool…",
+            UninstallCommand,
+        ));
+    }
+    focal_items.push(MenuItem::separator());
+    focal_items.push(MenuItem::action("Quit Focal", Quit));
     cx.set_menus(vec![
-        Menu::new("Focal").items([
-            MenuItem::action("About Focal", AboutFocal),
-            update_item(cx).1,
-            MenuItem::separator(),
-            MenuItem::action("Settings…", OpenSettings),
-            MenuItem::separator(),
-            MenuItem::action("Install Command Line Tool…", InstallCommand),
-            MenuItem::action("Uninstall Command Line Tool…", UninstallCommand),
-            MenuItem::separator(),
-            MenuItem::action("Quit Focal", Quit),
-        ]),
+        Menu::new("Focal").items(focal_items),
         Menu::new("File").items([
             MenuItem::action("New", NewWindow),
             MenuItem::action("Open…", OpenFiles),
             MenuItem::submenu(crate::recent::menu(cx)),
             MenuItem::separator(),
             MenuItem::action("Save", Save),
-            MenuItem::action("Show in Finder", ShowInFinder),
+            MenuItem::action(crate::platform::REVEAL_LABEL, ShowInFinder),
             MenuItem::action("Export as HTML…", ExportHtml),
             MenuItem::action("Export as PDF…", ExportPdf),
             MenuItem::separator(),

@@ -68,11 +68,10 @@ pub fn remove(path: &Path) {
     }
 }
 
-/// Keeps drafts in Application Support.
+/// Keeps drafts in Focal's data directory.
 pub fn init(cx: &mut App) {
-    if let Some(home) = std::env::var_os("HOME") {
-        let dir = PathBuf::from(home).join("Library/Application Support/Focal/Drafts");
-        cx.set_global(Drafts::in_dir(dir));
+    if let Some(dir) = crate::platform::data_dir() {
+        cx.set_global(Drafts::in_dir(dir.join("Drafts")));
     }
 }
 

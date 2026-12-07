@@ -94,10 +94,9 @@ pub fn labels(paths: &[PathBuf]) -> Vec<String> {
         .collect()
 }
 
-/// `~/Library/Application Support/Focal/recent.json`.
+/// `recent.json` in Focal's data directory.
 fn file() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join("Library/Application Support/Focal/recent.json"))
+    Some(crate::platform::data_dir()?.join("recent.json"))
 }
 
 /// Loads the list and handles its menu's actions.

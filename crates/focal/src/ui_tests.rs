@@ -13,6 +13,46 @@ use crate::editor::{self, Editor};
 use crate::settings::Settings;
 use crate::workspace::Workspace;
 
+#[cfg(target_os = "macos")]
+const DOC_START: &str = "cmd-up";
+#[cfg(not(target_os = "macos"))]
+const DOC_START: &str = "ctrl-home";
+
+#[cfg(target_os = "macos")]
+const DOC_END: &str = "cmd-down";
+#[cfg(not(target_os = "macos"))]
+const DOC_END: &str = "ctrl-end";
+
+#[cfg(target_os = "macos")]
+const LINE_START: &str = "cmd-left";
+#[cfg(not(target_os = "macos"))]
+const LINE_START: &str = "home";
+
+#[cfg(target_os = "macos")]
+const LINE_END: &str = "cmd-right";
+#[cfg(not(target_os = "macos"))]
+const LINE_END: &str = "end";
+
+#[cfg(target_os = "macos")]
+const SELECT_LINE_START: &str = "cmd-shift-left";
+#[cfg(not(target_os = "macos"))]
+const SELECT_LINE_START: &str = "shift-home";
+
+#[cfg(target_os = "macos")]
+const SELECT_LINE_END: &str = "cmd-shift-right";
+#[cfg(not(target_os = "macos"))]
+const SELECT_LINE_END: &str = "shift-end";
+
+#[cfg(target_os = "macos")]
+const DELETE_TO_LINE_START: &str = "cmd-backspace";
+#[cfg(not(target_os = "macos"))]
+const DELETE_TO_LINE_START: &str = "ctrl-shift-backspace";
+
+#[cfg(target_os = "macos")]
+const TOGGLE_SIDEBAR: &str = "ctrl-cmd-s";
+#[cfg(not(target_os = "macos"))]
+const TOGGLE_SIDEBAR: &str = "ctrl-alt-s";
+
 pub fn open_workspace(cx: &mut TestAppContext, text: &str) -> (AnyWindowHandle, Entity<Workspace>) {
     open_document(cx, Document::untitled(), text)
 }
@@ -72,7 +112,7 @@ pub fn act(
 fn typing_inserts_at_the_caret(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "Hello");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" world", cx);
     });
     editor.read_with(cx, |editor, _| {
@@ -89,7 +129,7 @@ fn typing_inserts_at_the_caret(cx: &mut TestAppContext) {
 fn return_continues_a_list(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "- one");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.press("enter", cx);
         window.input("two", cx);
     });
@@ -113,8 +153,8 @@ fn clicking_a_checkbox_toggles_the_task(cx: &mut TestAppContext) {
 fn arrow_left_from_an_item_skips_its_marker(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "intro\n- item");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
-        window.press("cmd-left", cx);
+        window.press(DOC_END, cx);
+        window.press(LINE_START, cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.selection(), 8..8));
     act(cx, window, |window, cx| window.press("left", cx));
@@ -125,8 +165,8 @@ fn arrow_left_from_an_item_skips_its_marker(cx: &mut TestAppContext) {
 fn backspace_at_an_item_start_removes_the_bullet(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "- item");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
-        window.press("cmd-left", cx);
+        window.press(DOC_END, cx);
+        window.press(LINE_START, cx);
         window.press("backspace", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "item"));
@@ -144,7 +184,7 @@ fn long_paragraph() -> String {
 fn caret_in_third_visual_line(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Editor>) {
     let (window, editor) = open_editor(cx, &long_paragraph());
     act(cx, window, |window, cx| {
-        window.press("cmd-up", cx);
+        window.press(DOC_START, cx);
         window.press("down", cx);
         window.press("down", cx);
         for _ in 0..6 {
@@ -162,7 +202,7 @@ fn cmd_arrows_act_on_the_visual_line(cx: &mut TestAppContext) {
     let at = caret.start;
     assert!(caret.is_empty() && at > 0 && at < text.len(), "{caret:?}");
 
-    act(cx, window, |window, cx| window.press("cmd-left", cx));
+    act(cx, window, |window, cx| window.press(LINE_START, cx));
     let line_start = editor.read_with(cx, |editor, _| editor.selection().start);
     assert!(
         0 < line_start && line_start < at && text[..line_start].ends_with(' '),
@@ -171,7 +211,7 @@ fn cmd_arrows_act_on_the_visual_line(cx: &mut TestAppContext) {
 
     // From that start, ⌘→ reaches the end of the same visual line, which lies
     // past the caret and before the next wrap.
-    act(cx, window, |window, cx| window.press("cmd-right", cx));
+    act(cx, window, |window, cx| window.press(LINE_END, cx));
     let line_end = editor.read_with(cx, |editor, _| editor.selection());
     assert!(
         line_end.is_empty()
@@ -182,7 +222,7 @@ fn cmd_arrows_act_on_the_visual_line(cx: &mut TestAppContext) {
     );
 
     // And ⌘← from the end comes back to the same start.
-    act(cx, window, |window, cx| window.press("cmd-left", cx));
+    act(cx, window, |window, cx| window.press(LINE_START, cx));
     editor.read_with(cx, |editor, _| {
         assert_eq!(editor.selection(), line_start..line_start);
     });
@@ -194,7 +234,7 @@ fn shift_cmd_arrows_select_the_visual_line(cx: &mut TestAppContext) {
     let text = long_paragraph();
     let at = editor.read_with(cx, |editor, _| editor.selection().start);
 
-    act(cx, window, |window, cx| window.press("cmd-shift-left", cx));
+    act(cx, window, |window, cx| window.press(SELECT_LINE_START, cx));
     let selected = editor.read_with(cx, |editor, _| editor.selection());
     assert!(
         selected.start < at && selected.end == at && text[..selected.start].ends_with(' '),
@@ -202,7 +242,7 @@ fn shift_cmd_arrows_select_the_visual_line(cx: &mut TestAppContext) {
     );
 
     // The anchor stays put, so ⇧⌘→ extends the same selection to the line's end.
-    act(cx, window, |window, cx| window.press("cmd-shift-right", cx));
+    act(cx, window, |window, cx| window.press(SELECT_LINE_END, cx));
     let extended = editor.read_with(cx, |editor, _| editor.selection());
     assert!(
         extended.start == at && at < extended.end && text[extended.end..].starts_with(' '),
@@ -216,7 +256,9 @@ fn cmd_backspace_deletes_back_to_the_visual_line_start(cx: &mut TestAppContext) 
     let text = long_paragraph();
     let at = editor.read_with(cx, |editor, _| editor.selection().start);
 
-    act(cx, window, |window, cx| window.press("cmd-backspace", cx));
+    act(cx, window, |window, cx| {
+        window.press(DELETE_TO_LINE_START, cx);
+    });
     let (after, caret) = editor.read_with(cx, |editor, _| {
         (editor.text().to_owned(), editor.selection())
     });
@@ -234,10 +276,12 @@ fn cmd_backspace_deletes_back_to_the_visual_line_start(cx: &mut TestAppContext) 
 fn cmd_backspace_at_a_visual_line_start_is_a_backspace(cx: &mut TestAppContext) {
     let (window, editor) = caret_in_third_visual_line(cx);
     let text = long_paragraph();
-    act(cx, window, |window, cx| window.press("cmd-left", cx));
+    act(cx, window, |window, cx| window.press(LINE_START, cx));
     let line_start = editor.read_with(cx, |editor, _| editor.selection().start);
 
-    act(cx, window, |window, cx| window.press("cmd-backspace", cx));
+    act(cx, window, |window, cx| {
+        window.press(DELETE_TO_LINE_START, cx);
+    });
     editor.read_with(cx, |editor, _| {
         // The space that wrapped the line above goes; nothing else does.
         assert_eq!(
@@ -252,16 +296,17 @@ fn cmd_backspace_at_a_visual_line_start_is_a_backspace(cx: &mut TestAppContext) 
 fn cmd_left_on_a_list_items_first_line_stops_after_the_marker(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, &format!("- {}", long_paragraph()));
     act(cx, window, |window, cx| {
-        window.press("cmd-up", cx);
-        window.press("cmd-right", cx);
+        window.press(DOC_START, cx);
+        window.press(LINE_END, cx);
     });
     let end = editor.read_with(cx, |editor, _| editor.selection().start);
     assert!(end > 2, "⌘→ leaves the marker behind: {end}");
 
-    act(cx, window, |window, cx| window.press("cmd-left", cx));
+    act(cx, window, |window, cx| window.press(LINE_START, cx));
     editor.read_with(cx, |editor, _| assert_eq!(editor.selection(), 2..2));
 }
 
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn home_still_goes_to_the_source_line_start(cx: &mut TestAppContext) {
     let (window, editor) = caret_in_third_visual_line(cx);
@@ -273,7 +318,7 @@ fn home_still_goes_to_the_source_line_start(cx: &mut TestAppContext) {
 fn tab_and_shift_tab_change_the_list_level(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "- a\n- b");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.press("tab", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "- a\n  - b"));
@@ -299,11 +344,11 @@ fn down_into_a_table_edits_its_first_cell(cx: &mut TestAppContext) {
 fn undo_restores_text_after_list_editing(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "- a");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.press("enter", cx);
         window.input("b", cx);
-        window.press("cmd-z", cx);
-        window.press("cmd-z", cx);
+        window.press("secondary-z", cx);
+        window.press("secondary-z", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "- a"));
 }
@@ -320,7 +365,7 @@ fn typing_in_a_cell_rewrites_the_table_aligned(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "| a | b |\n|---|---|\n| 1 | 2 |\n");
     act(cx, window, |window, cx| {
         click_cell(window, cx, 0, 1, 1);
-        window.press("cmd-a", cx);
+        window.press("secondary-a", cx);
         window.input("wide value", cx);
     });
     editor.read_with(cx, |editor, _| {
@@ -339,7 +384,7 @@ fn one_undo_restores_the_table_after_a_cell_edit(cx: &mut TestAppContext) {
         click_cell(window, cx, 0, 1, 0);
         window.input("0", cx);
         window.press("escape", cx);
-        window.press("cmd-z", cx);
+        window.press("secondary-z", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), text));
 }
@@ -367,7 +412,7 @@ fn tab_and_return_move_through_cells_and_add_rows(cx: &mut TestAppContext) {
         click_cell(window, cx, 0, 1, 0);
         window.press("tab", cx);
     });
-    act(cx, window, |window, cx| window.press("cmd-a", cx));
+    act(cx, window, |window, cx| window.press("secondary-a", cx));
     act(cx, window, |window, cx| {
         window.input("B", cx);
         window.press("enter", cx);
@@ -487,7 +532,7 @@ fn dragging_a_row_handle_moves_the_row(cx: &mut TestAppContext) {
 fn jumping_to_the_end_of_a_long_document_shows_the_caret(cx: &mut TestAppContext) {
     let text = "Line\n\n".repeat(400);
     let (window, editor) = open_editor(cx, &text);
-    act(cx, window, |window, cx| window.press("cmd-down", cx));
+    act(cx, window, |window, cx| window.press(DOC_END, cx));
     // Rows below the viewport are measured only as they are laid out.
     for _ in 0..3 {
         act(cx, window, |_, _| {});
@@ -553,7 +598,7 @@ fn undo_in_a_focused_cell_restores_the_table(cx: &mut TestAppContext) {
             "| a   | b   |\n| --- | --- |\n| 10  | 2   |\n"
         );
     });
-    act(cx, window, |window, cx| window.press("cmd-z", cx));
+    act(cx, window, |window, cx| window.press("secondary-z", cx));
     act(cx, window, |_, _| {});
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), text));
 }
@@ -628,7 +673,7 @@ fn the_bar_shows_near_the_bottom_and_hides_while_typing(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn bar_buttons_format_the_selection(cx: &mut TestAppContext) {
     let (window, workspace) = open_workspace(cx, "word");
-    act(cx, window, |window, cx| window.press("cmd-a", cx));
+    act(cx, window, |window, cx| window.press("secondary-a", cx));
     act(cx, window, |window, cx| window.hover("bar-zone", cx));
     act(cx, window, |window, cx| window.click("bar-bold", cx));
     act(cx, window, |window, cx| window.click("bar-quote", cx));
@@ -639,13 +684,13 @@ fn bar_buttons_format_the_selection(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn heading_keys_and_the_word_count(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "two words");
-    act(cx, window, |window, cx| window.press("cmd-2", cx));
+    act(cx, window, |window, cx| window.press("secondary-2", cx));
     editor.read_with(cx, |editor, _| {
         assert_eq!(editor.text(), "## two words");
         let state = editor.bar_state();
         assert_eq!((state.heading, state.words, state.minutes), (2, 2, 1));
     });
-    act(cx, window, |window, cx| window.press("cmd-0", cx));
+    act(cx, window, |window, cx| window.press("secondary-0", cx));
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "two words"));
 }
 
@@ -661,7 +706,7 @@ fn focus_mode_keeps_the_caret_sentence_or_paragraph(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, text);
     set_settings(cx, |s| s.focus_unit = crate::settings::FocusUnit::Sentence);
     editor.update(cx, |editor, cx| editor.move_to(6, cx));
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     editor.read_with(cx, |editor, _| assert_eq!(editor.focus_range(), Some(5..9)));
     set_settings(cx, |s| s.focus_unit = crate::settings::FocusUnit::Paragraph);
     act(cx, window, |_, _| {});
@@ -675,7 +720,7 @@ fn focus_mode_shows_the_bar_only_when_the_pointer_asks(cx: &mut TestAppContext) 
     let (window, _) = open_workspace(cx, "text");
     act(cx, window, |window, cx| window.hover("bar-zone", cx));
     act(cx, window, |window, _| assert!(bar_shown(window)));
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     act(cx, window, |window, _| {
         assert!(!bar_shown(window), "entering focus mode hides it");
     });
@@ -691,7 +736,7 @@ fn focus_mode_shows_the_bar_only_when_the_pointer_asks(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn typewriter_scrolling_centers_the_caret_line(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, &"Line\n".repeat(80));
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     act(cx, window, |window, cx| {
         for _ in 0..30 {
             window.press("down", cx);
@@ -717,7 +762,7 @@ fn typewriter_scrolling_centers_the_caret_line(cx: &mut TestAppContext) {
 fn a_cell_edit_in_focus_mode_does_not_scroll(cx: &mut TestAppContext) {
     let text = format!("intro\n\n| a |\n|---|\n| 1 |\n{}", "x\n".repeat(60));
     let (window, editor) = open_editor(cx, &text);
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     for _ in 0..3 {
         act(cx, window, |_, _| {});
     }
@@ -739,7 +784,7 @@ fn sentence_focus_stops_at_a_list_item(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "- one two\n- three four");
     set_settings(cx, |s| s.focus_unit = crate::settings::FocusUnit::Sentence);
     editor.update(cx, |editor, cx| editor.move_to(15, cx));
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     editor.read_with(cx, |editor, _| {
         assert_eq!(editor.focus_range(), Some(12..22));
     });
@@ -815,9 +860,9 @@ fn the_sidebar_opens_files_and_saves_the_current_one(cx: &mut TestAppContext) {
         assert!(window.try_find("sidebar").is_none(), "collapsed");
     });
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input("!", cx);
-        window.press("ctrl-cmd-s", cx);
+        window.press(TOGGLE_SIDEBAR, cx);
     });
     act(cx, window, |window, cx| window.click(("file", 1usize), cx));
     assert_eq!(current_title(cx, &workspace), "old.md");
@@ -834,7 +879,7 @@ fn a_single_file_lists_the_markdown_files_beside_it(cx: &mut TestAppContext) {
     std::fs::write(root.join("sub/deep.md"), "deep").unwrap();
     let (document, text) = Document::open(root.join("new.md")).unwrap();
     let (window, workspace) = open_document(cx, document, &text);
-    act(cx, window, |window, cx| window.press("ctrl-cmd-s", cx));
+    act(cx, window, |window, cx| window.press(TOGGLE_SIDEBAR, cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("sidebar").is_some(), "the sidebar opens");
         assert!(window.try_find(("file", 1usize)).is_some());
@@ -856,7 +901,7 @@ fn a_single_file_lists_the_markdown_files_beside_it(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_untitled_document_has_no_sidebar(cx: &mut TestAppContext) {
     let (window, _) = open_workspace(cx, "text");
-    act(cx, window, |window, cx| window.press("ctrl-cmd-s", cx));
+    act(cx, window, |window, cx| window.press(TOGGLE_SIDEBAR, cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("sidebar").is_none());
     });
@@ -888,11 +933,11 @@ fn switching_files_writes_an_open_cell_into_its_own_file(cx: &mut TestAppContext
 fn focus_mode_hides_the_sidebar(cx: &mut TestAppContext) {
     let root = notes_folder("focus-sidebar", "text");
     let (window, _) = open_folder(cx, &root);
-    act(cx, window, |window, cx| window.press("ctrl-cmd-s", cx));
+    act(cx, window, |window, cx| window.press(TOGGLE_SIDEBAR, cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("sidebar").is_some());
     });
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("sidebar").is_none());
     });
@@ -907,7 +952,7 @@ fn the_quick_switcher_finds_and_opens_a_file(cx: &mut TestAppContext) {
     let root = notes_folder("switcher", "new text");
     std::fs::write(root.join("design.md"), "design text").unwrap();
     let (window, workspace) = open_folder(cx, &root);
-    act(cx, window, |window, cx| window.press("cmd-p", cx));
+    act(cx, window, |window, cx| window.press("secondary-p", cx));
     act(cx, window, |window, _| assert!(switcher_open(window)));
     act(cx, window, |window, cx| window.input("dsg", cx));
     act(cx, window, |_, _| {});
@@ -924,12 +969,12 @@ fn the_quick_switcher_finds_and_opens_a_file(cx: &mut TestAppContext) {
 fn arrows_choose_and_escape_closes_the_switcher(cx: &mut TestAppContext) {
     let root = notes_folder("switcher-keys", "new text");
     let (window, workspace) = open_folder(cx, &root);
-    act(cx, window, |window, cx| window.press("cmd-p", cx));
+    act(cx, window, |window, cx| window.press("secondary-p", cx));
     act(cx, window, |window, cx| window.press("down", cx));
     act(cx, window, |window, cx| window.press("enter", cx));
     // With no query the newest file comes first, so down picks the older one.
     assert_eq!(current_title(cx, &workspace), "old.md");
-    act(cx, window, |window, cx| window.press("cmd-p", cx));
+    act(cx, window, |window, cx| window.press("secondary-p", cx));
     act(cx, window, |window, cx| window.press("escape", cx));
     act(cx, window, |window, cx| {
         assert!(!switcher_open(window));
@@ -945,7 +990,7 @@ fn arrows_choose_and_escape_closes_the_switcher(cx: &mut TestAppContext) {
 fn focus_mode_dims_tables_outside_the_caret_paragraph(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "text\n\n| a |\n|---|\n| 1 |\n");
     editor.read_with(cx, |editor, _| assert!(!editor.table_dimmed(0)));
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     editor.read_with(cx, |editor, _| assert!(editor.table_dimmed(0)));
 }
 
@@ -961,7 +1006,7 @@ fn focus_mode_dims_diagrams_outside_the_caret_paragraph(cx: &mut TestAppContext)
     editor.read_with(cx, |e, _| {
         assert!(!e.block_dimmed(&diagram), "not in focus mode");
     });
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     editor.read_with(cx, |e, _| {
         assert!(e.block_dimmed(&diagram), "faded with the text");
     });
@@ -1094,15 +1139,15 @@ fn a_wiki_link_opens_its_file_and_back_returns(cx: &mut TestAppContext) {
     let (window, workspace) = open_folder(cx, &root);
     let editor = editor_of(cx, &workspace);
     editor.update(cx, |e, cx| e.move_to(7, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     assert_eq!(current_title(cx, &workspace), "other.md");
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     assert_eq!(current_title(cx, &workspace), "notes.md");
     let editor = editor_of(cx, &workspace);
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 7..7, "the caret is back");
     });
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     assert_eq!(
         current_title(cx, &workspace),
         "notes.md",
@@ -1115,7 +1160,7 @@ fn an_unresolved_wiki_link_opens_a_new_file(cx: &mut TestAppContext) {
     let root = linked_folder("wiki-new", "Plan [[Next Steps|later]].");
     let (window, workspace) = open_folder(cx, &root);
     editor_of(cx, &workspace).update(cx, |e, cx| e.move_to(8, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     assert_eq!(current_title(cx, &workspace), "Next Steps.md");
     let editor = editor_of(cx, &workspace);
     editor.read_with(cx, |e, _| {
@@ -1127,7 +1172,7 @@ fn an_unresolved_wiki_link_opens_a_new_file(cx: &mut TestAppContext) {
 fn an_anchor_link_moves_to_its_heading(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "[go](#next-steps)\n\n## Next Steps\n");
     editor.update(cx, |e, cx| e.move_to(2, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 22..22));
 }
 
@@ -1156,20 +1201,20 @@ fn a_link_to_a_heading_in_another_note_puts_the_caret_on_it(cx: &mut TestAppCont
     let design = "# Design\n\n## Goals\n\n## Next Steps\n\nText.\n";
     let (window, workspace) = open_folder(cx, &root);
     editor_of(cx, &workspace).update(cx, |e, cx| e.move_to(6, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     assert_eq!(current_title(cx, &workspace), "Design.md");
     let next_steps = design.find("Next Steps").unwrap();
     editor_of(cx, &workspace).read_with(cx, |e, _| {
         assert_eq!(e.selection(), next_steps..next_steps, "the wiki heading");
     });
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     assert_eq!(current_title(cx, &workspace), "notes.md");
     editor_of(cx, &workspace).read_with(cx, |e, _| {
         assert_eq!(e.selection(), 6..6, "back returns to the link's source");
     });
     let goals_link = links.find("[goals]").unwrap() + 1;
     editor_of(cx, &workspace).update(cx, |e, cx| e.move_to(goals_link, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     let goals = design.find("Goals").unwrap();
     editor_of(cx, &workspace).read_with(cx, |e, _| {
         assert_eq!(e.selection(), goals..goals, "the Markdown anchor");
@@ -1181,7 +1226,7 @@ fn a_link_to_a_missing_heading_opens_the_note_at_its_start(cx: &mut TestAppConte
     let root = folder_with_design("heading-missing", "See [[Design#Nowhere]].");
     let (window, workspace) = open_folder(cx, &root);
     editor_of(cx, &workspace).update(cx, |e, cx| e.move_to(6, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     assert_eq!(current_title(cx, &workspace), "Design.md");
     editor_of(cx, &workspace).read_with(cx, |e, _| assert_eq!(e.selection(), 0..0));
 }
@@ -1190,9 +1235,9 @@ fn a_link_to_a_missing_heading_opens_the_note_at_its_start(cx: &mut TestAppConte
 fn a_wiki_link_to_a_heading_in_this_note_jumps_there_and_back(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "See [[#goals]].\n\n## Goals\n");
     editor.update(cx, |e, cx| e.move_to(6, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 20..20));
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 6..6));
 }
 
@@ -1236,21 +1281,21 @@ const NOTES: &str = "One[^a] and two[^b].\n\n[^a]: The *first* note.\n";
 fn a_footnote_reference_jumps_to_its_note_and_back(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, NOTES);
     editor.update(cx, |e, cx| e.move_to(4, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 28..28, "at the note's text");
     });
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 28..28, "inside the note, not on its label");
     });
     editor.update(cx, |e, cx| e.move_to(23, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 3..3, "the label leads to the reference");
     });
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 4..4, "back twice"));
 }
 
@@ -1270,7 +1315,7 @@ fn hovering_a_footnote_previews_it(cx: &mut TestAppContext) {
         );
     });
     editor.update(cx, |e, cx| e.move_to(16, cx));
-    act(cx, window, |window, cx| window.press("cmd-enter", cx));
+    act(cx, window, |window, cx| window.press("secondary-enter", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 16..16, "no jump without a note");
     });
@@ -1438,7 +1483,7 @@ fn matches_follow_edits(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "cat one");
     find(cx, &editor, "cat");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" cat", cx);
     });
     editor.read_with(cx, |e, _| assert_eq!(e.find_status(), Some((None, 2))));
@@ -1470,14 +1515,14 @@ fn replace_all_is_one_undo_step(cx: &mut TestAppContext) {
         assert_eq!(e.text(), "dog, dog, dog");
         assert_eq!(e.find_status(), Some((None, 0)));
     });
-    act(cx, window, |window, cx| window.press("cmd-z", cx));
+    act(cx, window, |window, cx| window.press("secondary-z", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.text(), "cat, Cat, cat"));
 }
 
 #[gpui_kit::test]
 fn the_find_bar_searches_as_you_type_and_return_finds_the_next(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "cat one\ncat two\ncat three");
-    act(cx, window, |window, cx| window.press("cmd-f", cx));
+    act(cx, window, |window, cx| window.press("secondary-f", cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("find-bar").is_some());
     });
@@ -1493,7 +1538,7 @@ fn the_find_bar_searches_as_you_type_and_return_finds_the_next(cx: &mut TestAppC
 #[gpui_kit::test]
 fn escape_closes_the_find_bar_and_find_next_still_works(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "one two one two");
-    act(cx, window, |window, cx| window.press("cmd-f", cx));
+    act(cx, window, |window, cx| window.press("secondary-f", cx));
     act(cx, window, |window, cx| window.input("two", cx));
     act(cx, window, |_, _| {});
     act(cx, window, |window, cx| window.press("escape", cx));
@@ -1508,7 +1553,7 @@ fn escape_closes_the_find_bar_and_find_next_still_works(cx: &mut TestAppContext)
         assert_eq!(e.selection(), 4..7, "the match stays selected");
         assert_eq!(e.find_status(), None, "matches are no longer highlighted");
     });
-    act(cx, window, |window, cx| window.press("cmd-g", cx));
+    act(cx, window, |window, cx| window.press("secondary-g", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 12..15));
 }
 
@@ -1516,7 +1561,7 @@ fn escape_closes_the_find_bar_and_find_next_still_works(cx: &mut TestAppContext)
 fn the_find_bar_starts_with_the_selected_text(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "one two one two");
     editor.update(cx, |e, cx| e.select(4..7, cx));
-    act(cx, window, |window, cx| window.press("cmd-f", cx));
+    act(cx, window, |window, cx| window.press("secondary-f", cx));
     act(cx, window, |window, cx| window.press("enter", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 12..15));
 }
@@ -1524,7 +1569,7 @@ fn the_find_bar_starts_with_the_selected_text(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn replace_all_through_the_find_bar(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "cat, Cat, cat");
-    act(cx, window, |window, cx| window.press("cmd-alt-f", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-f", cx));
     act(cx, window, |window, cx| window.input("cat", cx));
     act(cx, window, |window, cx| window.click("replace-field", cx));
     act(cx, window, |window, cx| window.input("dog", cx));
@@ -1541,7 +1586,7 @@ fn new_opens_an_untitled_window(cx: &mut TestAppContext) {
         crate::windows::init(cx);
         crate::windows::bind_keys(cx);
     });
-    act(cx, window, |window, cx| window.press("cmd-n", cx));
+    act(cx, window, |window, cx| window.press("secondary-n", cx));
     cx.run_until_parked();
     assert_eq!(cx.update(|cx| cx.windows().len()), 2);
 }
@@ -1552,7 +1597,7 @@ fn edited_untitled_text_is_not_closed_without_asking(cx: &mut TestAppContext) {
     editor.read_with(cx, |e, _| assert!(!e.asks_before_closing()));
     act(cx, window, |window, cx| window.input("draft", cx));
     editor.read_with(cx, |e, _| assert!(e.asks_before_closing()));
-    act(cx, window, |window, cx| window.press("cmd-w", cx));
+    act(cx, window, |window, cx| window.press("secondary-w", cx));
     cx.run_until_parked();
     assert_eq!(
         cx.update(|cx| cx.windows().len()),
@@ -1581,7 +1626,7 @@ fn edits_that_conflict_with_the_disk_are_not_closed_without_asking(cx: &mut Test
     let (window, workspace) = open_document(cx, document, &text);
     let editor = workspace.read_with(cx, |w, _| w.editor().clone());
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" and more", cx);
     });
     // Another program writes the file before Focal saved the edit.
@@ -1589,7 +1634,7 @@ fn edits_that_conflict_with_the_disk_are_not_closed_without_asking(cx: &mut Test
     std::fs::write(&path, "theirs").unwrap();
     editor.update(cx, |e, cx| e.check_disk(cx));
     editor.read_with(cx, |e, _| assert!(e.asks_before_closing()));
-    act(cx, window, |window, cx| window.press("cmd-w", cx));
+    act(cx, window, |window, cx| window.press("secondary-w", cx));
     cx.run_until_parked();
     assert_eq!(cx.update(|cx| cx.windows().len()), 1, "the window stays");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "theirs");
@@ -1601,14 +1646,16 @@ fn edits_that_conflict_with_the_disk_are_not_closed_without_asking(cx: &mut Test
 fn go_to_heading_moves_to_the_chosen_heading_and_back_returns(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "# Intro\n\ntext\n\n## Details\n\nmore\n\n## Summary\n");
     cx.update(crate::switcher::bind_keys);
-    act(cx, window, |window, cx| window.press("cmd-shift-o", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-shift-o", cx);
+    });
     act(cx, window, |window, _| assert!(switcher_open(window)));
     act(cx, window, |window, cx| window.input("summ", cx));
     act(cx, window, |_, _| {});
     act(cx, window, |window, cx| window.press("enter", cx));
     act(cx, window, |window, _| assert!(!switcher_open(window)));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 36..36, "at the title"));
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.selection(), 0..0, "back where it was");
     });
@@ -1618,7 +1665,9 @@ fn go_to_heading_moves_to_the_chosen_heading_and_back_returns(cx: &mut TestAppCo
 fn go_to_heading_without_headings_does_nothing(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "no headings here");
     cx.update(crate::switcher::bind_keys);
-    act(cx, window, |window, cx| window.press("cmd-shift-o", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-shift-o", cx);
+    });
     act(cx, window, |window, _| assert!(switcher_open(window)));
     act(cx, window, |window, cx| window.press("enter", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 0..0));
@@ -1669,7 +1718,9 @@ fn export_as_html_writes_a_page_where_chosen(cx: &mut TestAppContext) {
     let page = dir.join("out.html");
     let _ = std::fs::remove_file(&page);
     let (window, _) = open_editor(cx, "# Hello\n\nSome *text* and $x^2$.\n");
-    act(cx, window, |window, cx| window.press("cmd-shift-e", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-shift-e", cx);
+    });
     cx.simulate_new_path_selection(|_| Some(page.clone()));
     cx.run_until_parked();
     let html = std::fs::read_to_string(&page).expect("the page was written");
@@ -1684,9 +1735,11 @@ fn export_as_html_writes_a_page_where_chosen(cx: &mut TestAppContext) {
 fn copy_as_html_copies_the_selection_as_html_and_markdown(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "Keep **this** part. Not this.");
     editor.update(cx, |e, cx| e.select(0..19, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-shift-c", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-alt-shift-c", cx);
+    });
     cx.run_until_parked();
-    let (html, plain) = crate::mac::copied_html().expect("something was copied");
+    let (html, plain) = crate::platform::copied_html().expect("something was copied");
     assert!(html.contains("<strong>this</strong>"), "{html}");
     assert!(!html.contains("Not this"), "{html}");
     assert_eq!(plain, "Keep **this** part.");
@@ -1723,7 +1776,7 @@ fn untitled_text_is_kept_as_a_draft_until_saved(cx: &mut TestAppContext) {
     assert_eq!(drafts_in(&dir), ["a draft"]);
 
     let saved = dir.with_extension("saved.md");
-    act(cx, window, |window, cx| window.press("cmd-s", cx));
+    act(cx, window, |window, cx| window.press("secondary-s", cx));
     cx.simulate_new_path_selection(|_| Some(saved.clone()));
     cx.run_until_parked();
     assert_eq!(std::fs::read_to_string(&saved).unwrap(), "a draft");
@@ -1810,7 +1863,7 @@ fn a_table_of_contents_lists_the_headings_and_jumps(cx: &mut TestAppContext) {
         window.click(("toc-entry", 2usize), cx);
     });
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 29..29, "at “Second”"));
-    act(cx, window, |window, cx| window.press("cmd-[", cx));
+    act(cx, window, |window, cx| window.press("secondary-[", cx));
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 0..0, "back"));
 }
 
@@ -1921,6 +1974,7 @@ fn an_html_table_draws_as_a_grid_until_the_caret_enters(cx: &mut TestAppContext)
     });
 }
 
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn grammar_issues_are_found_in_prose_and_can_be_turned_off(cx: &mut TestAppContext) {
     let (_, editor) = open_editor(cx, "I has a apple.\n\n`I has a apple.`\n");
@@ -1942,11 +1996,12 @@ fn grammar_issues_are_found_in_prose_and_can_be_turned_off(cx: &mut TestAppConte
 }
 
 /// Types `typed` at the end of `text` with automatic correction on or off.
+#[cfg(target_os = "macos")]
 fn type_with_correction(cx: &mut TestAppContext, text: &str, typed: &str, on: bool) -> String {
     let (window, editor) = open_editor(cx, text);
     editor.update(cx, |editor, _| editor.correct_spelling = on);
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         for ch in typed.chars() {
             window.input(&ch.to_string(), cx);
         }
@@ -1954,12 +2009,13 @@ fn type_with_correction(cx: &mut TestAppContext, text: &str, typed: &str, on: bo
     editor.read_with(cx, |editor, _| editor.text().to_owned())
 }
 
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn a_misspelled_word_is_corrected_when_it_is_finished(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "I saw");
     editor.update(cx, |editor, _| editor.correct_spelling = true);
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         for ch in " teh ".chars() {
             window.input(&ch.to_string(), cx);
         }
@@ -1969,7 +2025,7 @@ fn a_misspelled_word_is_corrected_when_it_is_finished(cx: &mut TestAppContext) {
         assert_eq!(editor.selection(), 10..10);
     });
     act(cx, window, |window, cx| {
-        window.press("cmd-z", cx);
+        window.press("secondary-z", cx);
     });
     editor.read_with(cx, |editor, _| {
         assert_eq!(
@@ -1980,6 +2036,7 @@ fn a_misspelled_word_is_corrected_when_it_is_finished(cx: &mut TestAppContext) {
     });
 }
 
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn words_are_left_alone_without_correction_in_code_and_urls(cx: &mut TestAppContext) {
     assert_eq!(
@@ -2029,7 +2086,7 @@ fn writing_tools_get_the_selection_and_replace_it_as_one_step(cx: &mut TestAppCo
         assert_eq!(e.text(), "Intro.\n\nThis is a sentence.\n");
     });
     act(cx, window, |window, cx| {
-        window.press("cmd-z", cx);
+        window.press("secondary-z", cx);
     });
     editor.read_with(cx, |e, _| assert_eq!(e.text(), text, "one undo step"));
 }
@@ -2111,7 +2168,7 @@ fn settings_switch_panes_from_the_toolbar_and_the_keys(cx: &mut TestAppContext) 
     });
     act(cx, window, |window, cx| window.click("pane-Focus", cx));
     view.read_with(cx, |view, _| assert_eq!(view.pane(), Pane::Focus));
-    act(cx, window, |window, cx| window.press("cmd-5", cx));
+    act(cx, window, |window, cx| window.press("secondary-5", cx));
     view.read_with(cx, |view, _| assert_eq!(view.pane(), Pane::General));
     act(cx, window, |window, cx| window.press("ctrl-tab", cx));
     view.read_with(cx, |view, _| assert_eq!(view.pane(), Pane::Text, "wraps"));
@@ -2290,8 +2347,8 @@ fn vim_o_continues_a_list(cx: &mut TestAppContext) {
 fn vim_leaves_command_keys_to_focal(cx: &mut TestAppContext) {
     let (window, editor) = open_vim(cx, "word");
     act(cx, window, |window, cx| {
-        window.press("cmd-a", cx);
-        window.press("cmd-b", cx);
+        window.press("secondary-a", cx);
+        window.press("secondary-b", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "**word**"));
 }
@@ -2323,8 +2380,8 @@ fn vim_mode_off_types_normally(cx: &mut TestAppContext) {
 fn highlight_wraps_the_selection(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "word");
     act(cx, window, |window, cx| {
-        window.press("cmd-a", cx);
-        window.press("cmd-shift-h", cx);
+        window.press("secondary-a", cx);
+        window.press("secondary-shift-h", cx);
     });
     editor.read_with(cx, |editor, _| assert_eq!(editor.text(), "==word=="));
 }
@@ -2337,11 +2394,11 @@ fn command_equals_and_minus_step_the_text_size(cx: &mut TestAppContext) {
         crate::settings::init(cx);
         cx.set_global(Settings::default());
     });
-    act(cx, window, |window, cx| window.press("cmd-=", cx));
+    act(cx, window, |window, cx| window.press("secondary-=", cx));
     cx.update(|cx| assert_eq!(cx.global::<Settings>().text_size, TextSize::Large));
     act(cx, window, |window, cx| {
-        window.press("cmd--", cx);
-        window.press("cmd--", cx);
+        window.press("secondary--", cx);
+        window.press("secondary--", cx);
     });
     cx.update(|cx| assert_eq!(cx.global::<Settings>().text_size, TextSize::Small));
 }
@@ -2395,7 +2452,7 @@ fn the_info_panel_opens_from_the_corner_and_the_keys(cx: &mut TestAppContext) {
             "the info button opens it"
         );
     });
-    act(cx, window, |window, cx| window.press("cmd-alt-i", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-i", cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("panel").is_none(), "⌥⌘I closes it again");
     });
@@ -2404,7 +2461,7 @@ fn the_info_panel_opens_from_the_corner_and_the_keys(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_outline_moves_the_caret_to_a_heading(cx: &mut TestAppContext) {
     let (window, workspace) = open_workspace(cx, "# One\n\ntext\n\n## Two\n\nmore");
-    act(cx, window, |window, cx| window.press("cmd-alt-o", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-o", cx));
     act(cx, window, |window, cx| {
         window.click(("outline", 1usize), cx);
     });
@@ -2560,7 +2617,7 @@ fn sidebar_tags_filter_the_files(cx: &mut TestAppContext) {
     std::fs::write(root.join("b.md"), "Nothing tagged").unwrap();
     let (window, _) = open_folder(cx, &root);
     cx.run_until_parked();
-    act(cx, window, |window, cx| window.press("ctrl-cmd-s", cx));
+    act(cx, window, |window, cx| window.press(TOGGLE_SIDEBAR, cx));
     act(cx, window, |window, _| {
         assert!(
             window.try_find(("tag", 0usize)).is_some(),
@@ -2596,11 +2653,11 @@ fn paste_string(cx: &mut TestAppContext, window: AnyWindowHandle, text: &str, ke
 fn pasting_a_url_over_a_selection_makes_a_link(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "see the docs");
     editor.update(cx, |e, cx| e.select(4..12, cx));
-    paste_string(cx, window, "https://a.com", "cmd-v");
+    paste_string(cx, window, "https://a.com", "secondary-v");
     editor.read_with(cx, |e, _| {
         assert_eq!(e.text(), "see [the docs](https://a.com)");
     });
-    act(cx, window, |window, cx| window.press("cmd-z", cx));
+    act(cx, window, |window, cx| window.press("secondary-z", cx));
     editor.read_with(cx, |e, _| {
         assert_eq!(e.text(), "see the docs", "one undo step");
     });
@@ -2609,18 +2666,18 @@ fn pasting_a_url_over_a_selection_makes_a_link(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_url_without_a_selection_pastes_as_written(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "");
-    paste_string(cx, window, "https://a.com", "cmd-v");
+    paste_string(cx, window, "https://a.com", "secondary-v");
     editor.read_with(cx, |e, _| assert_eq!(e.text(), "https://a.com"));
 }
 
 #[gpui_kit::test]
 fn rich_text_pastes_as_markdown_unless_plain_is_asked(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "");
-    crate::mac::set_test_pasteboard_html(Some("<p><b>bold</b> text</p>"));
-    paste_string(cx, window, "bold text", "cmd-v");
+    crate::platform::set_test_pasteboard_html(Some("<p><b>bold</b> text</p>"));
+    paste_string(cx, window, "bold text", "secondary-v");
     editor.read_with(cx, |e, _| assert_eq!(e.text(), "**bold** text"));
-    paste_string(cx, window, "bold text", "cmd-alt-shift-v");
-    crate::mac::set_test_pasteboard_html(None);
+    paste_string(cx, window, "bold text", "secondary-alt-shift-v");
+    crate::platform::set_test_pasteboard_html(None);
     editor.read_with(cx, |e, _| assert_eq!(e.text(), "**bold** textbold text"));
 }
 
@@ -2628,9 +2685,9 @@ fn rich_text_pastes_as_markdown_unless_plain_is_asked(cx: &mut TestAppContext) {
 fn paste_in_a_code_block_stays_plain(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "```\n\n```");
     editor.update(cx, |e, cx| e.move_to(4, cx));
-    crate::mac::set_test_pasteboard_html(Some("<p><b>bold</b></p>"));
-    paste_string(cx, window, "bold", "cmd-v");
-    crate::mac::set_test_pasteboard_html(None);
+    crate::platform::set_test_pasteboard_html(Some("<p><b>bold</b></p>"));
+    paste_string(cx, window, "bold", "secondary-v");
+    crate::platform::set_test_pasteboard_html(None);
     editor.read_with(cx, |e, _| assert_eq!(e.text(), "```\nbold\n```"));
 }
 
@@ -2645,7 +2702,7 @@ fn a_pasted_image_is_saved_into_assets(cx: &mut TestAppContext) {
         id: 1,
     };
     cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&image));
-    act(cx, window, |window, cx| window.press("cmd-v", cx));
+    act(cx, window, |window, cx| window.press("secondary-v", cx));
     let text = editor.read_with(cx, |e, _| e.text().to_owned());
     let path = text
         .strip_prefix("![](")
@@ -2841,11 +2898,17 @@ fn alt_cmd_down_goes_to_the_next_change(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "a\nb\nc\nd\n");
     editor.update(cx, |e, cx| e.load_theirs_for_test("a\nB\nc\nD\n", cx));
     editor.update(cx, |e, cx| e.move_to(0, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-down", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-alt-down", cx);
+    });
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 2..2));
-    act(cx, window, |window, cx| window.press("cmd-alt-down", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-alt-down", cx);
+    });
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 6..6));
-    act(cx, window, |window, cx| window.press("cmd-alt-up", cx));
+    act(cx, window, |window, cx| {
+        window.press("secondary-alt-up", cx);
+    });
     editor.read_with(cx, |e, _| assert_eq!(e.selection(), 2..2));
 }
 
@@ -2853,7 +2916,7 @@ fn alt_cmd_down_goes_to_the_next_change(cx: &mut TestAppContext) {
 fn escape_dismisses_changes_but_closes_the_find_bar_first(cx: &mut TestAppContext) {
     let (window, editor) = open_editor(cx, "one\n");
     editor.update(cx, |e, cx| e.load_theirs_for_test("one\ntwo\n", cx));
-    act(cx, window, |window, cx| window.press("cmd-f", cx));
+    act(cx, window, |window, cx| window.press("secondary-f", cx));
     act(cx, window, |window, cx| window.press("escape", cx));
     act(cx, window, |window, _| {
         assert!(window.try_find("find-bar").is_none());
@@ -2943,6 +3006,7 @@ fn style_check_marks_fillers_only_when_on(cx: &mut TestAppContext) {
     });
 }
 
+#[cfg(target_os = "macos")]
 #[gpui_kit::test]
 fn syntax_highlight_colors_the_chosen_parts(cx: &mut TestAppContext) {
     use crate::style::Part;
@@ -3043,7 +3107,7 @@ fn adding_a_note_writes_the_sidecar_and_copy_makes_a_prompt(cx: &mut TestAppCont
     let (window, workspace) = open_folder(cx, &root);
     let editor = workspace.read_with(cx, |w, _| w.editor().clone());
     editor.update(cx, |e, cx| e.select(4..7, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-m", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-m", cx));
     act(cx, window, |window, _| {
         assert!(
             window.try_find("note-draft").is_some(),
@@ -3084,7 +3148,7 @@ fn escape_cancels_a_note(cx: &mut TestAppContext) {
     let (window, workspace) = open_folder(cx, &root);
     let editor = workspace.read_with(cx, |w, _| w.editor().clone());
     editor.update(cx, |e, cx| e.select(4..7, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-m", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-m", cx));
     act(cx, window, |window, cx| window.input("never mind", cx));
     act(cx, window, |window, cx| window.press("escape", cx));
     act(cx, window, |window, cx| {
@@ -3186,7 +3250,7 @@ fn the_new_tools_leave_the_file_untouched(cx: &mut TestAppContext) {
         window.dispatch_action(Box::new(crate::workspace::ShowLinkedFrom), cx);
     });
     editor.update(cx, |e, cx| e.select(17..21, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-m", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-m", cx));
     act(cx, window, |window, cx| window.input("Cut this.", cx));
     act(cx, window, |window, cx| window.press("enter", cx));
     act(cx, window, |window, cx| {
@@ -3216,7 +3280,7 @@ fn a_note_survives_the_text_changing_while_it_is_written(cx: &mut TestAppContext
     let (window, workspace) = open_folder(cx, &root);
     let editor = workspace.read_with(cx, |w, _| w.editor().clone());
     editor.update(cx, |e, cx| e.select(8..14, cx));
-    act(cx, window, |window, cx| window.press("cmd-alt-m", cx));
+    act(cx, window, |window, cx| window.press("secondary-alt-m", cx));
     act(cx, window, |window, cx| window.input("Shorter.", cx));
     // An agent rewrites the file while the note is being written.
     editor.update(cx, |e, cx| e.load_theirs_for_test("Short.\n", cx));
@@ -3354,7 +3418,7 @@ fn the_image_viewer_zooms_steps_and_closes(cx: &mut TestAppContext) {
     // From the second image's line.
     let editor = editor_of(cx, &workspace);
     editor.update(cx, |e, cx| e.move_to(29, cx));
-    act(cx, window, |window, cx| window.press("cmd-y", cx));
+    act(cx, window, |window, cx| window.press("secondary-y", cx));
     act(cx, window, |window, _| {
         assert!(
             window.try_find("image-viewer").is_some(),
@@ -3449,19 +3513,19 @@ fn piped_text_is_unsaved_from_the_start(cx: &mut TestAppContext) {
 fn a_save_never_overwrites_a_file_changed_on_disk(cx: &mut TestAppContext) {
     let (window, editor, path) = open_temp_file(cx, "save-conflict", "mine");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" and more", cx);
     });
     // Another program writes the file before Focal noticed (no watcher in
     // tests), then the user saves.
     std::thread::sleep(std::time::Duration::from_millis(20));
     std::fs::write(&path, "theirs").unwrap();
-    act(cx, window, |window, cx| window.press("cmd-s", cx));
+    act(cx, window, |window, cx| window.press("secondary-s", cx));
     cx.run_until_parked();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "theirs");
     editor.read_with(cx, |e, _| assert!(e.asks_before_closing(), "a conflict"));
     // Saving again still leaves the choice to the banner.
-    act(cx, window, |window, cx| window.press("cmd-s", cx));
+    act(cx, window, |window, cx| window.press("secondary-s", cx));
     cx.run_until_parked();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "theirs");
     act(cx, window, |window, cx| window.click("keep-mine", cx));
@@ -3473,12 +3537,12 @@ fn a_save_never_overwrites_a_file_changed_on_disk(cx: &mut TestAppContext) {
 fn the_same_text_written_elsewhere_is_no_conflict(cx: &mut TestAppContext) {
     let (window, editor, path) = open_temp_file(cx, "save-same", "mine");
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input("!", cx);
     });
     std::thread::sleep(std::time::Duration::from_millis(20));
     std::fs::write(&path, "mine!").unwrap();
-    act(cx, window, |window, cx| window.press("cmd-s", cx));
+    act(cx, window, |window, cx| window.press("secondary-s", cx));
     cx.run_until_parked();
     editor.read_with(cx, |e, _| assert!(!e.asks_before_closing()));
 }
@@ -3491,11 +3555,11 @@ fn a_failed_save_keeps_the_window_open(cx: &mut TestAppContext) {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" more", cx);
     });
-    act(cx, window, |window, cx| window.press("cmd-s", cx));
-    act(cx, window, |window, cx| window.press("cmd-w", cx));
+    act(cx, window, |window, cx| window.press("secondary-s", cx));
+    act(cx, window, |window, cx| window.press("secondary-w", cx));
     cx.run_until_parked();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -3521,7 +3585,7 @@ fn opening_another_file_keeps_edits_that_conflict(cx: &mut TestAppContext) {
         workspace.update(cx, |w, cx| w.open_file(a.clone(), window, cx));
     });
     act(cx, window, |window, cx| {
-        window.press("cmd-down", cx);
+        window.press(DOC_END, cx);
         window.input(" edited", cx);
     });
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -3568,7 +3632,7 @@ fn the_bar_shows_what_is_on_at_the_caret(cx: &mut TestAppContext) {
         assert_eq!(active.list, Some(crate::bar::ListKind::Bullets));
         assert!(!active.quote);
     });
-    act(cx, window, |window, cx| window.press("cmd-d", cx));
+    act(cx, window, |window, cx| window.press("secondary-d", cx));
     editor.read_with(cx, |e, _| assert!(e.bar_state().active.focus));
 }
 

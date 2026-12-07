@@ -31,8 +31,8 @@ const SHOWN: usize = 12;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("cmd-p", QuickOpen, None),
-        KeyBinding::new("cmd-shift-o", GoToHeading, None),
+        KeyBinding::new("secondary-p", QuickOpen, None),
+        KeyBinding::new("secondary-shift-o", GoToHeading, None),
         KeyBinding::new("up", SwitcherUp, Some(CONTEXT)),
         KeyBinding::new("down", SwitcherDown, Some(CONTEXT)),
         KeyBinding::new("enter", SwitcherConfirm, Some(CONTEXT)),
@@ -143,7 +143,7 @@ impl Switcher {
 
 impl Render for Switcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         // The shown results slide along with the selection.
         let first = self.selected.saturating_sub(SHOWN - 1);
         let rows = self

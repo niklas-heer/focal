@@ -1,15 +1,19 @@
-//! Parts of speech from macOS's `NaturalLanguage` framework, for iA
-//! Writer-style syntax highlighting, and the language a paragraph is
-//! written in, for the style check.
+//! Parts of speech (macOS `NaturalLanguage` framework) for iA Writer-style
+//! syntax highlighting, and the language a paragraph is written in for the
+//! style check (macOS `NLTagger`, pure-Rust heuristic on Linux).
 //!
-//! One of the named macOS bridges where `unsafe` is allowed (decision
-//! "Allow unsafe code only in named macOS bridges"): every `NLTagger`
-//! method is `unsafe` in `objc2-natural-language`. It is confined to [`tag`].
+//! On macOS, this is one of the named bridges where `unsafe` is allowed
+//! (decision "Allow unsafe code only in named macOS bridges"): every
+//! `NLTagger` method is `unsafe` in `objc2-natural-language`. It is confined
+//! to [`tag`].
 
 use std::ops::Range;
 
+#[cfg(target_os = "macos")]
 use objc2::AnyThread as _;
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSArray, NSRange, NSString};
+#[cfg(target_os = "macos")]
 use objc2_natural_language::{
     NLTagAdjective, NLTagAdverb, NLTagConjunction, NLTagNoun, NLTagSchemeLexicalClass, NLTagVerb,
     NLTagger, NLTokenUnit,
@@ -65,7 +69,8 @@ pub struct Tagged {
     pub german: bool,
 }
 
-/// Tags `text`, one paragraph, with its parts of speech.
+/// Tags `text`, one paragraph, with its parts of speech and language.
+#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn tag(text: &str) -> Tagged {
     let mut result = Tagged::default();
@@ -130,7 +135,51 @@ pub fn tag(text: &str) -> Tagged {
     result
 }
 
+/// Detects whether `text` is written in German so the style check picks the
+/// German word lists on platforms without Apple's `NaturalLanguage` framework.
+#[cfg(not(target_os = "macos"))]
+pub fn tag(text: &str) -> Tagged {
+    if text.trim().is_empty() {
+        return Tagged::default();
+    }
+    Tagged {
+        parts: Vec::new(),
+        german: looks_german(text),
+    }
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
+fn looks_german(text: &str) -> bool {
+    const GERMAN: &[&str] = &[
+        "aber", "als", "am", "auch", "auf", "aus", "bei", "das", "dass", "dem", "den", "der",
+        "des", "die", "ein", "eine", "einem", "einen", "einer", "es", "für", "haben", "hat", "ich",
+        "im", "ist", "kann", "mit", "nach", "nicht", "noch", "nur", "oder", "sehr", "sich", "sie",
+        "sind", "und", "von", "vor", "war", "wie", "wir", "wird", "zu", "zum", "zur", "über",
+    ];
+    const ENGLISH: &[&str] = &[
+        "about", "and", "are", "but", "could", "for", "from", "has", "have", "into", "is", "not",
+        "over", "should", "that", "the", "their", "there", "they", "this", "was", "were", "what",
+        "when", "which", "with", "would", "you",
+    ];
+    let mut de = usize::from(text.contains('ß')) * 2;
+    let mut en = 0usize;
+    for raw in text.split(|c: char| !c.is_alphabetic()) {
+        if raw.is_empty() {
+            continue;
+        }
+        let word = raw.to_lowercase();
+        if GERMAN.binary_search(&word.as_str()).is_ok() {
+            de += 1;
+        }
+        if ENGLISH.binary_search(&word.as_str()).is_ok() {
+            en += 1;
+        }
+    }
+    de > en && de >= 1
+}
+
 /// The byte offset in `text` of a UTF-16 offset, as `NaturalLanguage` counts.
+#[cfg(any(target_os = "macos", test))]
 fn byte_offset(text: &str, utf16: usize) -> usize {
     let mut units = 0;
     for (ix, c) in text.char_indices() {
@@ -146,6 +195,7 @@ fn byte_offset(text: &str, utf16: usize) -> usize {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
     fn words(text: &str, part: Part) -> Vec<&str> {
         tag(text)
             .parts
@@ -155,6 +205,7 @@ mod tests {
             .collect()
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn english_parts_of_speech() {
         let text = "The quick fox jumps over the lazy dog, and the cat sleeps quietly.";
@@ -171,13 +222,17 @@ mod tests {
         let text = "Die große Füchsin 🦊 springt schnell über den Zaun.";
         let tagged = tag(text);
         assert!(tagged.german);
-        // Which words count as nouns is the language model's call, and it
-        // differs between macOS versions (CI's runner tags this sentence
-        // otherwise), so only Focal's part is checked: German is detected
-        // and every range is a valid byte range.
         for (range, _) in &tagged.parts {
             assert!(text.is_char_boundary(range.start) && text.is_char_boundary(range.end));
         }
+    }
+
+    #[test]
+    fn detects_german_and_english_paragraphs() {
+        assert!(looks_german("Die große Füchsin springt über den Zaun."));
+        assert!(!looks_german(
+            "The quick fox jumps over the lazy dog, and the cat sleeps quietly."
+        ));
     }
 
     #[test]

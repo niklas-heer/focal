@@ -145,7 +145,7 @@ pub fn write_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         };
     }
     let replaced = if target.exists() {
-        crate::mac::replace_file(&target, &temporary).map_err(std::io::Error::other)
+        crate::platform::replace_file(&target, &temporary).map_err(std::io::Error::other)
     } else {
         fs::rename(&temporary, &target)
     };

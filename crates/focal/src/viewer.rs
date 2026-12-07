@@ -42,17 +42,17 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", CloseViewer, context),
         KeyBinding::new("space", CloseViewer, context),
-        KeyBinding::new("cmd-y", CloseViewer, context),
-        KeyBinding::new("cmd-w", CloseViewer, context),
-        KeyBinding::new("cmd-=", ViewerZoomIn, context),
-        KeyBinding::new("cmd-+", ViewerZoomIn, context),
+        KeyBinding::new("secondary-y", CloseViewer, context),
+        KeyBinding::new("secondary-w", CloseViewer, context),
+        KeyBinding::new("secondary-=", ViewerZoomIn, context),
+        KeyBinding::new("secondary-+", ViewerZoomIn, context),
         KeyBinding::new("=", ViewerZoomIn, context),
         KeyBinding::new("+", ViewerZoomIn, context),
-        KeyBinding::new("cmd--", ViewerZoomOut, context),
+        KeyBinding::new("secondary--", ViewerZoomOut, context),
         KeyBinding::new("-", ViewerZoomOut, context),
-        KeyBinding::new("cmd-0", ViewerFit, context),
+        KeyBinding::new("secondary-0", ViewerFit, context),
         KeyBinding::new("0", ViewerFit, context),
-        KeyBinding::new("cmd-1", ViewerActualSize, context),
+        KeyBinding::new("secondary-1", ViewerActualSize, context),
         KeyBinding::new("1", ViewerActualSize, context),
         KeyBinding::new("right", NextImage, context),
         KeyBinding::new("down", NextImage, context),
@@ -459,7 +459,7 @@ impl ImageViewer {
                     .child(action(
                         "viewer-preview",
                         Icon::ExternalLink,
-                        "Open in Preview",
+                        crate::platform::OPEN_IMAGE_LABEL,
                         Box::new(OpenInPreview),
                     ))
                     .child(action(
@@ -472,20 +472,9 @@ impl ImageViewer {
     }
 }
 
-/// Opens `path` in Preview, or in its default app when Preview declines it.
+/// Opens `path` in Preview on macOS or the default image viewer on Linux.
 pub fn open_in_preview(path: PathBuf) {
-    std::thread::spawn(move || {
-        let opened = |args: &[&std::ffi::OsStr]| {
-            std::process::Command::new("open")
-                .args(args)
-                .status()
-                .is_ok_and(|status| status.success())
-        };
-        let file = path.as_os_str();
-        if !opened(&["-a".as_ref(), "Preview".as_ref(), file]) {
-            opened(&[file]);
-        }
-    });
+    crate::platform::open_image_externally(path);
 }
 
 /// An image's size in screen points: its pixels, halved for a Retina
@@ -521,7 +510,7 @@ pub fn title(alt: &str, path: &Path) -> String {
 impl Render for ImageViewer {
     #[allow(clippy::too_many_lines)]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         let size = window.viewport_size();
         let viewport = (f32::from(size.width), f32::from(size.height));
         if viewport != self.viewport {

@@ -33,7 +33,7 @@ pub fn socket_path() -> PathBuf {
         .unwrap_or_default();
     let mut hasher = DefaultHasher::new();
     exe.hash(&mut hasher);
-    std::env::temp_dir().join(format!("focal-{:08x}.sock", hasher.finish() & 0xffff_ffff))
+    crate::platform::socket_dir().join(format!("focal-{:08x}.sock", hasher.finish() & 0xffff_ffff))
 }
 
 fn encode(request: &Request) -> String {

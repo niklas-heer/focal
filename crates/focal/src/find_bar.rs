@@ -24,13 +24,13 @@ const CONTEXT: &str = "FocalFind";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("cmd-f", Find, None),
-        // GPUI Kit's inputs take ⌘F for their own search; the find bar's
-        // fields open the find bar instead.
-        KeyBinding::new("cmd-f", Find, Some("FocalFind > Input")),
-        KeyBinding::new("cmd-alt-f", FindAndReplace, None),
-        KeyBinding::new("cmd-g", FindNext, None),
-        KeyBinding::new("cmd-shift-g", FindPrevious, None),
+        KeyBinding::new("secondary-f", Find, None),
+        // GPUI Kit's inputs take the find shortcut for their own search; the
+        // find bar's fields open the find bar instead.
+        KeyBinding::new("secondary-f", Find, Some("FocalFind > Input")),
+        KeyBinding::new("secondary-alt-f", FindAndReplace, None),
+        KeyBinding::new("secondary-g", FindNext, None),
+        KeyBinding::new("secondary-shift-g", FindPrevious, None),
         KeyBinding::new("escape", FindBarDismiss, Some("FocalFind > Input")),
     ]);
 }
@@ -193,7 +193,7 @@ fn button(
 
 impl Render for FindBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         let previous = cx.listener(|this, _: &ClickEvent, _, cx| this.step(false, cx));
         let next = cx.listener(|this, _: &ClickEvent, _, cx| this.step(true, cx));
         let replace = cx.listener(|this, _: &ClickEvent, _, cx| this.replace(cx));

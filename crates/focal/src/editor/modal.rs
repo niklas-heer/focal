@@ -445,6 +445,9 @@ fn modal_key(keystroke: &Keystroke) -> Option<Key> {
         }
     };
     if modifiers.control {
+        if modifiers.alt || modifiers.shift {
+            return None;
+        }
         return single(&keystroke.key).map(|c| Key::Ctrl(c.to_ascii_lowercase()));
     }
     match keystroke.key.as_str() {

@@ -111,11 +111,10 @@ pub fn progress(words: usize, goal: usize) -> f32 {
     progress.min(1.)
 }
 
-/// Loads the goals from Application Support.
+/// Loads the goals from Focal's data directory.
 pub fn init(cx: &mut App) {
-    if let Some(home) = std::env::var_os("HOME") {
-        let file = PathBuf::from(home).join("Library/Application Support/Focal/goals.json");
-        cx.set_global(Goals::load_from(&file));
+    if let Some(dir) = crate::platform::data_dir() {
+        cx.set_global(Goals::load_from(&dir.join("goals.json")));
     }
 }
 

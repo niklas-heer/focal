@@ -67,7 +67,7 @@ impl Editor {
         if !selected.is_empty() && !selected.contains('\n') && paste::is_url(&plain) {
             return paste::link_over(selected, &plain);
         }
-        crate::mac::pasteboard_html()
+        crate::platform::pasteboard_html()
             .and_then(|html| paste::html_to_markdown(&html, &plain))
             .unwrap_or(plain)
     }

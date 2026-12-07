@@ -1,26 +1,37 @@
 //! Apple's Writing Tools (Proofread, Rewrite, Summarize, …) for the editor.
 //!
 //! GPUI's view does not offer its text to macOS, so Writing Tools stayed
-//! greyed out. This module teaches GPUI's view class the Services protocol
-//! (`NSServicesMenuRequestor`), the way AppKit lets any custom view take
-//! part: Writing Tools reads the editor's selection, or the whole document
+//! greyed out. On macOS, this module teaches GPUI's view class the Services
+//! protocol (`NSServicesMenuRequestor`), the way AppKit lets any custom view
+//! take part: Writing Tools reads the editor's selection, or the whole document
 //! when nothing is selected, shows its result in Apple's panel, and Replace
 //! hands the new text back, which the editor applies as one undo step.
+//!
+//! On other platforms, [`install`] is a no-op while the text offer state stays
+//! available for tests and platform-agnostic editor code.
 //!
 //! Adding methods to a class at runtime is `unsafe`; this module is one of
 //! the bridges the decision "Allow unsafe code only in named macOS bridges"
 //! names.
-#![allow(unsafe_code)]
+#![cfg_attr(target_os = "macos", allow(unsafe_code))]
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::ops::Range;
 
 use gpui_kit::EntityId;
+
+#[cfg(target_os = "macos")]
 use objc2::rc::Retained;
+#[cfg(target_os = "macos")]
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+#[cfg(target_os = "macos")]
 use objc2::{ClassType as _, MainThreadMarker, msg_send, sel};
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSApplication, NSPasteboard, NSPasteboardTypeString, NSView};
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSArray, NSString};
+#[cfg(target_os = "macos")]
+use std::cell::Cell;
 
 /// Text the focused editor offers, and where Replace sends the new text.
 pub struct Target {
@@ -38,13 +49,20 @@ pub struct Replacement {
     pub text: String,
 }
 
+#[cfg(target_os = "macos")]
 type ValidRequestor =
     extern "C-unwind" fn(&AnyObject, Sel, Option<&NSString>, Option<&NSString>) -> *mut AnyObject;
+#[cfg(target_os = "macos")]
 type WriteSelection = extern "C-unwind" fn(&AnyObject, Sel, &NSPasteboard, &AnyObject) -> Bool;
+#[cfg(target_os = "macos")]
 type ReadSelection = extern "C-unwind" fn(&AnyObject, Sel, &NSPasteboard) -> Bool;
 
 thread_local! {
     static TARGET: RefCell<Option<Target>> = const { RefCell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+thread_local! {
     static INSTALLED: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -72,12 +90,14 @@ pub fn offers(owner: EntityId, range: &Range<usize>, text: &str) -> bool {
 }
 
 /// The text Writing Tools would get now.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub fn offered_text() -> Option<String> {
     TARGET.with_borrow(|slot| slot.as_ref().map(|target| target.text.clone()))
 }
 
 /// Sends `text` to the offering editor in place of what it offered, as
 /// Replace in Writing Tools' panel does. False when nothing is offered.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub fn replace(text: String) -> bool {
     TARGET.with_borrow(|slot| {
         slot.as_ref().is_some_and(|target| {
@@ -96,6 +116,7 @@ pub fn replace(text: String) -> bool {
 /// Adds the Services methods to GPUI's view class and tells AppKit that
 /// Focal sends and takes plain text. Does nothing until GPUI has opened a
 /// window (the class exists from then on), and only once.
+#[cfg(target_os = "macos")]
 pub fn install() {
     if INSTALLED.get() {
         return;
@@ -141,12 +162,17 @@ pub fn install() {
     INSTALLED.set(true);
 }
 
+#[cfg(not(target_os = "macos"))]
+pub const fn install() {}
+
 /// Plain text, or no type at all.
+#[cfg(target_os = "macos")]
 fn is_text(kind: Option<&NSString>) -> bool {
     // SAFETY: AppKit's constant string, which lives for the program.
     kind.is_none_or(|kind| kind == unsafe { NSPasteboardTypeString })
 }
 
+#[cfg(target_os = "macos")]
 extern "C-unwind" fn valid_requestor(
     this: &AnyObject,
     _: Sel,
@@ -163,6 +189,7 @@ extern "C-unwind" fn valid_requestor(
     }
 }
 
+#[cfg(target_os = "macos")]
 extern "C-unwind" fn write_selection(
     _: &AnyObject,
     _: Sel,
@@ -178,6 +205,7 @@ extern "C-unwind" fn write_selection(
     Bool::new(pasteboard.setString_forType(&NSString::from_str(&text), kind))
 }
 
+#[cfg(target_os = "macos")]
 extern "C-unwind" fn read_selection(_: &AnyObject, _: Sel, pasteboard: &NSPasteboard) -> Bool {
     // SAFETY: AppKit's constant string, which lives for the program.
     let kind = unsafe { NSPasteboardTypeString };

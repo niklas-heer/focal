@@ -183,7 +183,10 @@ impl ProseFont {
             Self::Palatino => "Palatino",
             Self::Avenir => "Avenir Next",
             Self::Helvetica => "Helvetica Neue",
+            #[cfg(target_os = "macos")]
             Self::System => "SF Pro",
+            #[cfg(not(target_os = "macos"))]
+            Self::System => "System Sans",
             Self::Menlo => "Menlo",
             Self::CommitMono => "Commit Mono",
             Self::JetBrainsMono => "JetBrains Mono",
@@ -198,7 +201,10 @@ impl ProseFont {
             Self::Duo => crate::theme::BOLD_PROSE_FONT.into(),
             Self::Mono => crate::theme::MONO_FONT.into(),
             // The Mac's own San Francisco, which has no public family name.
+            #[cfg(target_os = "macos")]
             Self::System => ".SystemUIFont".into(),
+            #[cfg(not(target_os = "macos"))]
+            Self::System => "sans-serif".into(),
             Self::CommitMono => "CommitMono".into(),
             Self::Custom(family) => family.clone().into(),
             other => SharedString::new(other.name()),
@@ -428,10 +434,9 @@ impl Settings {
         (settings, first)
     }
 
-    /// `~/Library/Application Support/Focal/settings.json`.
+    /// `settings.json` in Focal's config directory.
     fn path() -> Option<PathBuf> {
-        let home = std::env::var_os("HOME")?;
-        Some(PathBuf::from(home).join("Library/Application Support/Focal/settings.json"))
+        Some(crate::platform::config_dir()?.join("settings.json"))
     }
 
     fn save(&self) {
@@ -457,28 +462,28 @@ pub fn init(cx: &mut App) {
     cx.set_global(settings);
     cx.set_global(FirstLaunch(first));
     cx.set_global(SettingsWindow(None));
-    crate::mac::set_appearance(cx.global::<Settings>().appearance);
+    crate::platform::set_appearance(cx.global::<Settings>().appearance);
     let mut appearance = cx.global::<Settings>().appearance;
     cx.observe_global::<Settings>(move |cx| {
         let chosen = cx.global::<Settings>().appearance;
         if chosen != appearance {
             appearance = chosen;
-            crate::mac::set_appearance(chosen);
+            crate::platform::set_appearance(chosen);
         }
     })
     .detach();
     let context = Some(SETTINGS_CONTEXT);
     cx.bind_keys([
-        KeyBinding::new("cmd-,", OpenSettings, None),
-        KeyBinding::new("cmd-w", CloseSettings, context),
+        KeyBinding::new("secondary-,", OpenSettings, None),
+        KeyBinding::new("secondary-w", CloseSettings, context),
         KeyBinding::new("escape", CloseSettings, context),
-        KeyBinding::new("cmd-1", ShowPane(0), context),
-        KeyBinding::new("cmd-2", ShowPane(1), context),
-        KeyBinding::new("cmd-3", ShowPane(2), context),
-        KeyBinding::new("cmd-4", ShowPane(3), context),
-        KeyBinding::new("cmd-5", ShowPane(4), context),
-        KeyBinding::new("cmd-shift-]", NextPane, context),
-        KeyBinding::new("cmd-shift-[", PreviousPane, context),
+        KeyBinding::new("secondary-1", ShowPane(0), context),
+        KeyBinding::new("secondary-2", ShowPane(1), context),
+        KeyBinding::new("secondary-3", ShowPane(2), context),
+        KeyBinding::new("secondary-4", ShowPane(3), context),
+        KeyBinding::new("secondary-5", ShowPane(4), context),
+        KeyBinding::new("secondary-shift-]", NextPane, context),
+        KeyBinding::new("secondary-shift-[", PreviousPane, context),
         KeyBinding::new("ctrl-tab", NextPane, context),
         KeyBinding::new("ctrl-shift-tab", PreviousPane, context),
     ]);
@@ -497,18 +502,42 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &SmallerText, cx| update(cx, |s| s.text_size = s.text_size.step(false)));
     cx.on_action(|_: &DefaultTextSize, cx| update(cx, |s| s.text_size = TextSize::default()));
     cx.bind_keys([
-        KeyBinding::new("cmd-=", BiggerText, None),
-        KeyBinding::new("cmd-+", BiggerText, None),
-        KeyBinding::new("cmd--", SmallerText, None),
+        KeyBinding::new("secondary-=", BiggerText, None),
+        KeyBinding::new("secondary-+", BiggerText, None),
+        KeyBinding::new("secondary--", SmallerText, None),
     ]);
 }
 
-/// Keeps GPUI Kit's controls and tooltips in the system appearance, like
-/// Focal's own colors, for the life of the window's view.
+/// The appearance Focal should draw `window` with, applying `FOCAL_APPEARANCE`
+/// and the user's setting on top of the OS appearance.
+pub fn effective_appearance(window: &Window, cx: &App) -> gpui_kit::WindowAppearance {
+    match std::env::var("FOCAL_APPEARANCE").as_deref() {
+        Ok("light") => gpui_kit::WindowAppearance::Light,
+        Ok("dark") => gpui_kit::WindowAppearance::Dark,
+        _ => match cx.try_global::<Settings>().map(|s| s.appearance) {
+            Some(Appearance::Light) => gpui_kit::WindowAppearance::Light,
+            Some(Appearance::Dark) => gpui_kit::WindowAppearance::Dark,
+            Some(Appearance::System) | None => window.appearance(),
+        },
+    }
+}
+
+/// Keeps GPUI Kit's controls and tooltips in Focal's effective appearance for
+/// the life of the window's view.
 pub fn follow_appearance<V: 'static>(window: &mut Window, cx: &mut Context<V>) {
-    Theme::sync_system_appearance(Some(window), cx);
+    let appearance = effective_appearance(window, cx);
+    Theme::change(appearance, Some(window), cx);
     cx.observe_window_appearance(window, |_, window, cx| {
-        Theme::sync_system_appearance(Some(window), cx);
+        let appearance = effective_appearance(window, cx);
+        Theme::change(appearance, Some(window), cx);
+    })
+    .detach();
+    let handle = window.window_handle();
+    cx.observe_global::<Settings>(move |_, cx| {
+        let _ = handle.update(cx, |_, window, cx| {
+            let appearance = effective_appearance(window, cx);
+            Theme::change(appearance, Some(window), cx);
+        });
     })
     .detach();
 }
@@ -543,6 +572,7 @@ fn open_window(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         display_id: display,
+        app_id: Some(crate::platform::APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some(Pane::ALL[0].title().into()),
             appears_transparent: true,
@@ -1154,7 +1184,7 @@ fn text_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
             [
                 row(
                     "Appearance",
-                    Some("Light or dark for Focal alone, or as your Mac is set.".into()),
+                    Some("Light or dark for Focal alone, or following the system.".into()),
                     segmented(
                         "appearance",
                         &[
@@ -1208,7 +1238,13 @@ fn text_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
 /// What the chosen editing keys are like.
 pub(crate) const fn keyboard_hint(keyboard: Keyboard) -> &'static str {
     match keyboard {
-        Keyboard::Standard => "The keys of every Mac app. Vim and Helix add modal editing.",
+        Keyboard::Standard => {
+            if cfg!(target_os = "macos") {
+                "The keys of every Mac app. Vim and Helix add modal editing."
+            } else {
+                "Standard desktop shortcuts. Vim and Helix add modal editing."
+            }
+        }
         Keyboard::Vim => {
             "Vim's normal, insert and visual modes: operators, motions, text objects and \
              :w. Esc returns to normal mode."
@@ -1224,8 +1260,10 @@ pub(crate) const fn keyboard_hint(keyboard: Keyboard) -> &'static str {
 fn writing_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
     let correction_hint: SharedString = if crate::spell::system_corrects_spelling() {
         "Fixes a typo once you finish the word, as its own undo step.".into()
-    } else {
+    } else if cfg!(target_os = "macos") {
         "Turned off for every app in System Settings › Keyboard › Text Input.".into()
+    } else {
+        "Automatic spelling correction is only available on macOS.".into()
     };
     div()
         .flex()
@@ -1257,7 +1295,14 @@ fn writing_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
             [
                 row(
                     "Check grammar as you type",
-                    Some("Underlines what Apple's grammar checker would change, in green.".into()),
+                    Some(
+                        if cfg!(target_os = "macos") {
+                            "Underlines what Apple's grammar checker would change, in green."
+                        } else {
+                            "Grammar checking is only available on macOS."
+                        }
+                        .into(),
+                    ),
                     toggle(
                         "check-grammar",
                         settings.check_grammar,
@@ -1500,31 +1545,34 @@ fn general_pane(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoEleme
                 theme,
             )],
         ))
-        .child(group(
-            "Command line",
-            theme,
-            [row(
-                "The focal command",
-                Some(command_hint),
-                command_button,
+        .when(cfg!(target_os = "macos"), |d| {
+            d.child(group(
+                "Command line",
                 theme,
-            )],
-        ))
+                [row(
+                    "The focal command",
+                    Some(command_hint),
+                    command_button,
+                    theme,
+                )],
+            ))
+        })
         .child(
             div()
                 .px(px(4.))
                 .text_size(px(12.))
                 .text_color(theme.marker)
                 .child(format!(
-                    "Focal {} · Settings are kept in ~/Library/Application Support/Focal.",
-                    env!("CARGO_PKG_VERSION")
+                    "Focal {} · Settings are kept in {}.",
+                    env!("CARGO_PKG_VERSION"),
+                    crate::platform::settings_display_dir()
                 )),
         )
 }
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Colors::for_appearance(window.appearance());
+        let theme = Colors::for_appearance(effective_appearance(window, cx));
         let settings = cx.global::<Settings>().clone();
         div()
             .id("settings")

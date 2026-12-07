@@ -160,7 +160,7 @@ impl Editor {
     }
 
     /// Source ranges, for tests: the display text equals the source here.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn parts_for_test(&self, line: usize) -> Vec<(Range<usize>, Part)> {
         let view = &self.snapshot.views[line];
         let kind = &self.snapshot.analysis.info(line).kind;

@@ -20,8 +20,8 @@ actions!(focal, [NewWindow, OpenFiles]);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("cmd-n", NewWindow, None),
-        KeyBinding::new("cmd-o", OpenFiles, None),
+        KeyBinding::new("secondary-n", NewWindow, None),
+        KeyBinding::new("secondary-o", OpenFiles, None),
     ]);
 }
 
@@ -99,7 +99,7 @@ pub fn quit(cx: &mut App) {
         return;
     }
     cx.spawn(async move |cx| {
-        if crate::mac::confirm_discard(unsaved) {
+        if crate::platform::confirm_discard(unsaved) {
             cx.update(|cx| {
                 for workspace in workspaces(cx) {
                     let editor = workspace.read(cx).editor().clone();
@@ -264,6 +264,7 @@ fn open_window(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(window_frame::to_bounds(place.frame))),
         display_id: Some(DisplayId::new(place.display)),
+        app_id: Some(crate::platform::APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some(title.into()),
             appears_transparent: true,
@@ -327,8 +328,8 @@ fn screens(cx: &App) -> (Vec<Screen>, Screen) {
     let active = window_frame::active_screen(
         &screens,
         primary,
-        crate::mac::key_window_display(),
-        crate::mac::pointer_display(),
+        crate::platform::key_window_display(),
+        crate::platform::pointer_display(),
     );
     (screens, active)
 }

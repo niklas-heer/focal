@@ -83,25 +83,43 @@ impl Engine {
 /// A font file's bytes and the face's index in it.
 type FontData = (Vec<u8>, u32);
 
-/// Helvetica Neue's font data, regular and bold, the font charts are drawn
-/// in (see `diagram::recolor`); `None` when this Mac lacks it.
+/// Font data, regular and bold, for measuring Vega chart labels. Prefers
+/// Helvetica Neue (macOS) or a common system sans-serif face on Linux, and
+/// falls back to the bundled Libron font so proportional advances work even
+/// when no system sans-serif font is installed.
 fn fonts() -> &'static [Option<FontData>; 2] {
     static FONTS: OnceLock<[Option<FontData>; 2]> = OnceLock::new();
     FONTS.get_or_init(|| {
         use resvg::usvg::fontdb;
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
-        [fontdb::Weight::NORMAL, fontdb::Weight::BOLD].map(|weight| {
+        let bundled = [
+            crate::theme::MORE_FONTS[0], // Libron Regular
+            crate::theme::MORE_FONTS[2], // Libron Bold
+        ];
+        [
+            (fontdb::Weight::NORMAL, bundled[0]),
+            (fontdb::Weight::BOLD, bundled[1]),
+        ]
+        .map(|(weight, fallback)| {
             let query = fontdb::Query {
                 families: &[
                     fontdb::Family::Name("Helvetica Neue"),
+                    fontdb::Family::Name("Inter"),
+                    fontdb::Family::Name("Liberation Sans"),
+                    fontdb::Family::Name("DejaVu Sans"),
+                    fontdb::Family::Name("Noto Sans"),
+                    fontdb::Family::Name("Cantarell"),
+                    fontdb::Family::Name("Roboto"),
+                    fontdb::Family::Name("Ubuntu"),
                     fontdb::Family::SansSerif,
                 ],
                 weight,
                 ..fontdb::Query::default()
             };
-            let id = db.query(&query)?;
-            db.with_face_data(id, |data, index| (data.to_vec(), index))
+            db.query(&query)
+                .and_then(|id| db.with_face_data(id, |data, index| (data.to_vec(), index)))
+                .or_else(|| Some((fallback.to_vec(), 0)))
         })
     })
 }

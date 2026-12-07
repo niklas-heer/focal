@@ -316,9 +316,9 @@ fn download(url: &str, path: &Path) -> bool {
     fetched && std::fs::rename(&partial, path).is_ok()
 }
 
-/// `~/Library/Caches/Focal/images/<hash>.<extension>` for a remote image.
+/// `<cache>/images/<hash>.<extension>` for a remote image.
 fn cached_path(url: &str) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME")?;
+    let cache = crate::platform::cache_dir()?;
     let mut hasher = DefaultHasher::new();
     url.hash(&mut hasher);
     let extension = Path::new(url.split(['?', '#']).next().unwrap_or_default())
@@ -327,8 +327,8 @@ fn cached_path(url: &str) -> Option<PathBuf> {
         .filter(|e| e.len() <= 5)
         .unwrap_or("img");
     Some(
-        PathBuf::from(home)
-            .join("Library/Caches/Focal/images")
+        cache
+            .join("images")
             .join(format!("{:016x}.{extension}", hasher.finish())),
     )
 }

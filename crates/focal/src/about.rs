@@ -28,7 +28,7 @@ impl Global for AboutWindow {}
 pub fn init(cx: &mut App) {
     cx.set_global(AboutWindow(None));
     cx.bind_keys([
-        KeyBinding::new("cmd-w", CloseAbout, Some(CONTEXT)),
+        KeyBinding::new("secondary-w", CloseAbout, Some(CONTEXT)),
         KeyBinding::new("escape", CloseAbout, Some(CONTEXT)),
     ]);
 }
@@ -46,6 +46,7 @@ pub fn open_window(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         display_id: display,
+        app_id: Some(crate::platform::APP_ID.to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some("About Focal".into()),
             appears_transparent: true,
@@ -66,7 +67,7 @@ pub fn open_window(cx: &mut App) {
 /// "Version 0.4.0", with the bundle's build number when there is one.
 pub fn version_line() -> String {
     let version = env!("CARGO_PKG_VERSION");
-    match crate::mac::bundle_build() {
+    match crate::platform::bundle_build() {
         Some(build) => format!("Version {version} ({build})"),
         None => format!("Version {version}"),
     }
@@ -165,7 +166,7 @@ fn credits(theme: &Theme) -> impl IntoElement {
 
 impl Render for AboutView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         let hover = theme.rule;
         let updates = crate::updates::available(cx);
         div()
@@ -223,7 +224,7 @@ impl Render for AboutView {
                     .px(px(36.))
                     .text_center()
                     .text_size(px(15.))
-                    .child("A calm, native Markdown editor for the Mac."),
+                    .child("A calm, native Markdown editor."),
             )
             .child(links(&theme))
             // Builds that cannot update themselves have Release Notes.

@@ -38,12 +38,15 @@ actions!(focal, [ToggleSidebar, GoBack, Minimize, Zoom]);
 pub fn bind_keys(cx: &mut App) {
     keys::bind_keys(cx);
     cx.bind_keys([
-        KeyBinding::new("cmd-m", Minimize, None),
-        KeyBinding::new("cmd-alt-i", ToggleInfo, None),
-        KeyBinding::new("cmd-alt-o", ToggleOutline, None),
-        KeyBinding::new("cmd-shift-l", ToggleDarkMode, None),
+        KeyBinding::new("secondary-m", Minimize, None),
+        KeyBinding::new("secondary-alt-i", ToggleInfo, None),
+        KeyBinding::new("secondary-alt-o", ToggleOutline, None),
+        KeyBinding::new("secondary-shift-l", ToggleDarkMode, None),
+        #[cfg(target_os = "macos")]
         KeyBinding::new("ctrl-cmd-s", ToggleSidebar, None),
-        KeyBinding::new("cmd-[", GoBack, None),
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-alt-s", ToggleSidebar, None),
+        KeyBinding::new("secondary-[", GoBack, None),
     ]);
 }
 
@@ -972,7 +975,7 @@ impl Workspace {
 impl Render for Workspace {
     #[allow(clippy::too_many_lines)]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::for_appearance(window.appearance());
+        let theme = Theme::for_appearance(crate::settings::effective_appearance(window, cx));
         let editor = self.editor.read(cx);
         let focus_mode = editor.focus_mode();
         let sidebar = if focus_mode {

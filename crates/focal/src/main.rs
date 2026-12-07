@@ -20,10 +20,10 @@ mod highlight;
 mod icons;
 mod instance;
 mod islands;
-mod mac;
 mod maps;
 mod math;
 mod menus;
+mod platform;
 mod prefix;
 mod print;
 mod recent;
@@ -87,6 +87,7 @@ enum Launch {
     /// Started by `focal`, which forwards its request once the socket is up.
     Serve,
     /// Started by Finder or the Dock; files arrive as open events.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Finder,
     /// In the foreground with one request (`FOCAL_FOREGROUND`).
     Open(Request),
@@ -108,6 +109,7 @@ fn run() -> Result<()> {
         return Ok(());
     }
     // Finder and the Dock start the app with no arguments, from launchd.
+    #[cfg(target_os = "macos")]
     if args.path.is_none() && !args.wait && std::os::unix::process::parent_id() == 1 {
         run_app(Launch::Finder);
         return Ok(());
@@ -130,8 +132,9 @@ fn request(args: &Args) -> Result<Request> {
         std::io::stdin()
             .read_to_end(&mut bytes)
             .context("reading standard input")?;
-        // Piped text may come in any encoding, as files do.
-        Some(focal_core::encoding::decode(&bytes).0)
+        // Desktop launchers connect stdin to /dev/null (0 bytes); only non-empty
+        // piped input becomes an unsaved untitled document.
+        (!bytes.is_empty()).then(|| focal_core::encoding::decode(&bytes).0)
     } else {
         None
     };
@@ -166,7 +169,13 @@ fn parse_args(args: impl Iterator<Item = OsString>) -> Result<Option<Args>> {
                 bail!("unknown option {flag}\n\n{USAGE}")
             }
             _ if parsed.path.is_some() => bail!("only one file can be opened at a time\n\n{USAGE}"),
-            _ => parsed.path = Some(arg.into()),
+            _ => {
+                let path = arg
+                    .to_str()
+                    .and_then(instance::file_url_path)
+                    .unwrap_or_else(|| PathBuf::from(arg));
+                parsed.path = Some(path);
+            }
         }
     }
     Ok(Some(parsed))
