@@ -33,8 +33,16 @@ description = "Build Focal.app into build/ (signed ad hoc, without updates)"
 run = "scripts/bundle"
 
 [tasks.install-app]
-description = "Build Focal.app and copy it to /Applications"
+description = "Build Focal.app and copy it to /Applications (macOS)"
 run = "scripts/bundle && ditto build/Focal.app /Applications/Focal.app"
+
+[tasks.install-linux]
+description = "Build Focal in release mode and install it into ~/.local (Linux)"
+run = "cargo build --release -p focal && scripts/install-linux"
+
+[tasks.package-linux]
+description = "Build a Linux release archive in build/release"
+run = "scripts/package-linux"
 
 [tasks.release]
 description = "Prepare a signed release in build/release: FOCAL_BUILD=N mise run release [-- --notarize]"

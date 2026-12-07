@@ -1,6 +1,6 @@
 # Releasing Focal
 
-Releases are prepared on the Mac that holds the Developer ID certificate and the Sparkle key, and published to this repository's GitHub Releases by hand. Nothing in CI signs or publishes.
+macOS releases are prepared on the Mac that holds the Developer ID certificate and the Sparkle key, and published to this repository's GitHub Releases by hand. Once a release is published, the `Release Linux` GitHub Actions workflow automatically builds `focal-<version>-linux-x86_64.tar.xz` and its `.sha256` and attaches both to that release.
 
 ## Prerequisites
 
@@ -46,8 +46,11 @@ Releases are prepared on the Mac that holds the Developer ID certificate and the
 
 5. Update the Homebrew cask: copy `packaging/focal.rb` to `Casks/focal.rb` in `niklas-heer/homebrew-tap` with the new `version` and `sha256`, and open a pull request (the tap's `main` accepts no direct pushes).
 
-6. Verify: download the ZIP, unzip it, run `spctl --assess --type execute Focal.app`, and from an older installed build choose **Focal › Check for Updates…**.
+6. Wait for the `Release Linux` workflow to attach `focal-<version>-linux-x86_64.tar.xz` and its `.sha256` to the GitHub release (or run `mise run package-linux` on a Linux machine and upload them with `gh release upload`).
+
+7. Verify: on macOS, download the ZIP, unzip it, run `spctl --assess --type execute Focal.app`, and from an older installed build choose **Focal › Check for Updates…**. On Linux, extract the `.tar.xz` and run `./focal/install.sh`.
 
 ## Local builds
 
-`mise run bundle` and `mise run install-app` build an ad hoc signed `Focal.app` without an update feed; its menu shows **Focal Releases…** instead of **Check for Updates…**. `FOCAL_LINK_DIR=/tmp/bin` makes **Install Command Line Tool…** link there instead of `/usr/local/bin`.
+- **macOS:** `mise run bundle` and `mise run install-app` build an ad hoc signed `Focal.app` without an update feed; its menu shows **Focal Releases…** instead of **Check for Updates…**. `FOCAL_LINK_DIR=/tmp/bin` makes **Install Command Line Tool…** link there instead of `/usr/local/bin`.
+- **Linux:** `mise run install-linux` builds the release binary and installs `focal`, `focal.desktop`, its icon, and licenses into `~/.local` (or run `scripts/install-linux --prefix /usr` system-wide). `mise run package-linux` prepares `build/release/focal-<version>-linux-<arch>.tar.xz`.

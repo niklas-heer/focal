@@ -5,7 +5,7 @@
 <h1 align="center">Focal</h1>
 
 <p align="center">
-  <b>A calm, native Markdown editor for the Mac that you open from the terminal.</b><br>
+  <b>A calm, native Markdown editor for macOS and Linux that you open from the terminal.</b><br>
   Your <code>.md</code> files, beautifully rendered as you write, and saved exactly as you wrote them.
 </p>
 
@@ -32,11 +32,13 @@ It works on plain Markdown files wherever they live: your notes folder, a Git re
 
 [![A thumbnail for the film on YouTube: "Same Markdown file" over the raw file in a terminal on the left and the same file rendered in Focal on the right, with a "Watch the film, 0:54" button.](docs/images/video.webp)](https://youtu.be/RAGhqeU2rJ0)
 
-- **Native.** Written in Rust and drawn on the GPU with [GPUI](https://gpui.rs), using macOS's own spelling, grammar and Writing Tools. No web view, no Electron.
+- **Native.** Written in Rust and drawn on the GPU with [GPUI](https://gpui.rs), using OS services (macOS spelling, grammar and Writing Tools; Wayland/X11 and XDG portals on Linux). No web view, no Electron.
 - **Your files, untouched, and safe.** The file on disk is the document, saved byte for byte as you wrote it, and never written half or over someone else's changes.
 - **At home with agents.** Live reload, word-by-word change marks and review notes make Focal a calm place to read, and steer, what an agent writes.
 
 ## Install
+
+### macOS
 
 Focal runs on Macs with Apple Silicon and macOS 14 Sonoma or later.
 
@@ -48,7 +50,20 @@ brew install --cask niklas-heer/tap/focal
 
 **Or download** the `.zip` from the [latest release](https://github.com/niklas-heer/focal/releases/latest), move `Focal.app` to Applications, and choose **Focal ▸ Install Command Line Tool…** to get the `focal` command.
 
-Focal keeps itself up to date: when a new version is out, it asks before downloading it. You can turn the check off in Settings.
+Focal keeps itself up to date on macOS: when a new version is out, it asks before downloading it. You can turn the check off in Settings.
+
+### Linux (Wayland and X11)
+
+Download `focal-<version>-linux-x86_64.tar.xz` from the [latest release](https://github.com/niklas-heer/focal/releases/latest), extract it, and run the installer:
+
+```sh
+tar -xf focal-*-linux-x86_64.tar.xz
+./focal/install.sh
+```
+
+This installs the `focal` binary, desktop entry (`focal.desktop`), and icon into `~/.local` (pass `--prefix /usr` with `sudo` for a system-wide install).
+
+On Linux, Focal uses `Ctrl` in place of `⌘` for shortcuts (`Ctrl+Alt+S` toggles the sidebar), follows your desktop's light or dark preference through the XDG portal, and stores config in `~/.config/focal`. Optional system tools add extra features: `hunspell` (or `enchant-2`) with dictionaries for spell checking, `wl-clipboard` (or `xclip`) for HTML copy and paste, `zenity` for confirmation dialogs, and Chrome, Chromium, or WeasyPrint for PDF export.
 
 ## Use it from the terminal
 
@@ -194,10 +209,11 @@ Focal is young and used daily by its author; the [releases](https://github.com/n
 
 ## Building from source
 
-You need an Apple Silicon Mac, [mise](https://mise.jdx.dev) and rustup; the Rust toolchain is pinned in `rust-toolchain.toml`.
+You need [mise](https://mise.jdx.dev) and rustup on macOS (Apple Silicon) or Linux (with Wayland/X11, Vulkan, `fontconfig`, `xkbcommon`, and ALSA development headers). The Rust toolchain is pinned in `rust-toolchain.toml`.
 
 ```sh
-mise run install-app                   # build Focal.app and copy it to /Applications
+mise run install-app                   # macOS: build Focal.app and copy it to /Applications
+mise run install-linux                 # Linux: build release binary and install into ~/.local
 mise run run -- examples/showcase.md   # run a development build on a file
 mise run check                         # formatting, Clippy and tests
 mise run stress                        # timings on a 5,000-line document

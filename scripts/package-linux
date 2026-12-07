@@ -1,0 +1,37 @@
+#!/bin/bash
+# Build a Linux release archive of Focal into build/release:
+#   build/release/focal-<version>-linux-<arch>.tar.xz
+#   build/release/focal-<version>-linux-<arch>.tar.xz.sha256
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/focal/Cargo.toml | head -1)"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version: $version" >&2; exit 65; }
+arch="$(uname -m)"
+artifacts="build/release"
+archive="$artifacts/focal-$version-linux-$arch.tar.xz"
+
+cargo build --release -p focal
+
+staging="$(mktemp -d "${TMPDIR:-/tmp}/focal-linux-pkg.XXXXXX")"
+trap 'rm -rf "$staging"' EXIT
+
+bundle="$staging/focal"
+mkdir -p "$bundle"
+install -m755 target/release/focal "$bundle/focal"
+install -m644 packaging/focal.desktop "$bundle/focal.desktop"
+install -m644 docs/images/icon.png "$bundle/focal.png"
+install -m644 LICENSE "$bundle/LICENSE"
+install -m644 assets/fonts/LICENSE.md "$bundle/Fonts-LICENSE.md"
+install -m644 assets/mathjax/LICENSE "$bundle/MathJax-LICENSE"
+install -m755 scripts/install-linux "$bundle/install.sh"
+
+mkdir -p "$artifacts"
+tar -C "$staging" -cJf "$archive" focal
+(cd "$artifacts" && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+
+echo "Prepared Linux release archive:"
+echo "  $archive"
+echo "  $archive.sha256"

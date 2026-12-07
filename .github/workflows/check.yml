@@ -1,5 +1,4 @@
-# Format, Clippy and tests on macOS: Focal is built on GPUI's Metal
-# renderer and AppKit, which only build and run there.
+# Format, Clippy and tests on macOS and Linux.
 name: Check
 
 on:
@@ -17,12 +16,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  check-macos:
+    name: macOS
     runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v4
       # The toolchain comes from rust-toolchain.toml.
+      - uses: Swatinem/rust-cache@v2
+      - run: mise run check
+
+  check-linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Linux graphics and desktop headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libvulkan-dev \
+            libwayland-dev \
+            libxcb1-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev
+      - uses: jdx/mise-action@v4
       - uses: Swatinem/rust-cache@v2
       - run: mise run check
