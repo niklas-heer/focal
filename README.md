@@ -64,6 +64,8 @@ tar -xf focal-*-linux-x86_64.tar.xz
 ./focal/install.sh
 ```
 
+The download runs on 64-bit Intel and AMD systems with glibc 2.28 or later, such as Debian 12, Ubuntu 22.04 and newer. It needs a Vulkan driver, `libxcb`, `libxkbcommon` and `libxkbcommon-x11`, which most desktops already have (on Debian and Ubuntu: `libxcb1`, `libxkbcommon0` and `libxkbcommon-x11-0`). To update, download the new version and run its installer again.
+
 This installs the `focal` binary, desktop entry (`focal.desktop`), and icon into `~/.local` (pass `--prefix /usr` with `sudo` for a system-wide install).
 
 On Linux, Focal uses `Ctrl` in place of `⌘` for shortcuts (`Ctrl+Alt+S` toggles the sidebar), follows your desktop's light or dark preference through the XDG portal, and stores config in `~/.config/focal`. Optional system tools add extra features: `hunspell` (or `enchant-2`) with dictionaries for spell checking, `wl-clipboard` (or `xclip`) for HTML copy and paste, `zenity` for confirmation dialogs, and Chrome, Chromium, or WeasyPrint for PDF export.
@@ -204,7 +206,7 @@ With `brew install graphviz`, Graphviz blocks use the real `dot`, which reads ev
 
 ## Privacy
 
-Focal has no accounts and sends no analytics. It goes online only to check for updates (which you can turn off) and to download images a document links to on the web. Diagrams and math are drawn on your Mac. Spelling, grammar and Writing Tools use macOS's own services, which follow your Apple Intelligence and privacy settings.
+Focal has no accounts and sends no analytics. It goes online only to check for updates on macOS (which you can turn off) and to download images a document links to on the web. Diagrams and math are drawn on your computer. On macOS, spelling, grammar and Writing Tools use the system's own services, which follow your Apple Intelligence and privacy settings. On Linux, spelling uses `hunspell` or `enchant-2` on your machine.
 
 The [website](https://focal.nheer.io/) is separate from the app. It keeps anonymous daily totals of a few fixed actions, and [its guide](site/README.md#daily-totals) lists them all.
 

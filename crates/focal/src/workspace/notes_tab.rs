@@ -66,8 +66,9 @@ impl Workspace {
         let notes = editor.notes();
         if notes.is_empty() {
             let text: SharedString = format!(
-                "Select text and choose Add Note (⌥⌘M), or right-click it. Notes are saved \
-                 beside the file in {sidecar}, and Copy for Agent hands them to an agent."
+                "Select text and choose Add Note ({}), or right-click it. Notes are saved \
+                 beside the file in {sidecar}, and Copy for Agent hands them to an agent.",
+                crate::platform::shortcut("⌥⌘M", "Ctrl+Alt+M")
             )
             .into();
             return div()

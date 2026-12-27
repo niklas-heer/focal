@@ -15,6 +15,7 @@ use gpui_kit::{
 };
 
 use super::{CompareWithLastCommit, DismissChanges, Editor, NextChange, PreviousChange};
+use crate::platform::shortcut;
 use crate::theme::{MONO_FONT, Theme};
 
 /// How long a diff may take: longer after a reload, short while typing.
@@ -233,6 +234,8 @@ impl Editor {
                 .hover(move |style| style.bg(hover))
                 .when(!text.is_empty(), |d| d.child(text))
         };
+        let next = shortcut("Next change (⌥⌘↓)", "Next change (Ctrl+Alt+↓)");
+        let previous = shortcut("Previous change (⌥⌘↑)", "Previous change (Ctrl+Alt+↑)");
         Some(
             div()
                 .absolute()
@@ -261,17 +264,17 @@ impl Editor {
                         .bg(theme.changed),
                 )
                 .child(
-                    button("changes-count", "", "Next change (⌥⌘↓)")
+                    button("changes-count", "", next)
                         .aria_label(label.clone())
                         .child(label)
                         .on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx))),
                 )
                 .child(
-                    button("changes-previous", "↑", "Previous change (⌥⌘↑)")
+                    button("changes-previous", "↑", previous)
                         .on_click(cx.listener(|this, _, _, cx| this.step_change(false, cx))),
                 )
                 .child(
-                    button("changes-next", "↓", "Next change (⌥⌘↓)")
+                    button("changes-next", "↓", next)
                         .on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx))),
                 )
                 .when(!commit, |d| {

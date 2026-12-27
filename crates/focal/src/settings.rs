@@ -1360,9 +1360,12 @@ fn writing_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
             [row(
                 "Images folder",
                 Some(
-                    "Pasted and dropped images are saved here, beside the document. \
-                     ⌥⇧⌘V pastes rich text as plain text."
-                        .into(),
+                    format!(
+                        "Pasted and dropped images are saved here, beside the document. \
+                         {} pastes rich text as plain text.",
+                        crate::platform::shortcut("⌥⇧⌘V", "Ctrl+Alt+Shift+V")
+                    )
+                    .into(),
                 ),
                 segmented(
                     "images-folder",
@@ -1395,7 +1398,13 @@ fn focus_pane(settings: &Settings, theme: &Colors) -> impl IntoElement {
         [
             row(
                 "Keep bright",
-                Some("Everything else fades while you write. ⌘D turns focus mode on.".into()),
+                Some(
+                    format!(
+                        "Everything else fades while you write. {} turns focus mode on.",
+                        crate::platform::shortcut("⌘D", "Ctrl+D")
+                    )
+                    .into(),
+                ),
                 segmented(
                     "focus-unit",
                     &[
@@ -1469,7 +1478,7 @@ fn diagrams_pane(tools: &[crate::diagram::Tool], theme: &Colors) -> impl IntoEle
         )
 }
 
-fn general_pane(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoElement {
+fn updates_group(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoElement {
     let (updates_hint, check_label): (SharedString, _) = if crate::updates::available(cx) {
         (
             "Focal asks before it downloads anything.".into(),
@@ -1477,10 +1486,58 @@ fn general_pane(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoEleme
         )
     } else {
         (
-            "This build of Focal does not update itself.".into(),
+            if cfg!(target_os = "macos") {
+                "This build of Focal does not update itself.".into()
+            } else {
+                "Focal does not update itself on Linux. Download new versions from GitHub.".into()
+            },
             "Releases…",
         )
     };
+    group(
+        "Updates",
+        theme,
+        [row(
+            // Only the Mac app can update itself, so only it gets the switch.
+            if cfg!(target_os = "macos") {
+                "Check for updates automatically"
+            } else {
+                "New versions"
+            },
+            Some(updates_hint),
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(push_button(
+                    "check-now",
+                    check_label,
+                    theme,
+                    |window, cx| {
+                        let action: Box<dyn gpui_kit::Action> = if crate::updates::available(cx) {
+                            Box::new(crate::updates::CheckForUpdates)
+                        } else {
+                            Box::new(crate::updates::OpenReleases)
+                        };
+                        window.dispatch_action(action, cx);
+                    },
+                ))
+                .when(cfg!(target_os = "macos"), |d| {
+                    d.child(toggle(
+                        "check-updates",
+                        settings.check_updates,
+                        |s, v| {
+                            s.check_updates = v;
+                        },
+                        theme,
+                    ))
+                }),
+            theme,
+        )],
+    )
+}
+
+fn general_pane(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoElement {
     let (command_hint, command_button): (SharedString, AnyElement) =
         match crate::cli_install::command_path() {
             Some(path) if !crate::cli_install::is_own_link(&path) => (
@@ -1510,41 +1567,7 @@ fn general_pane(settings: &Settings, theme: &Colors, cx: &App) -> impl IntoEleme
         .flex()
         .flex_col()
         .gap(px(18.))
-        .child(group(
-            "Updates",
-            theme,
-            [row(
-                "Check for updates automatically",
-                Some(updates_hint),
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .child(push_button(
-                        "check-now",
-                        check_label,
-                        theme,
-                        |window, cx| {
-                            let action: Box<dyn gpui_kit::Action> = if crate::updates::available(cx)
-                            {
-                                Box::new(crate::updates::CheckForUpdates)
-                            } else {
-                                Box::new(crate::updates::OpenReleases)
-                            };
-                            window.dispatch_action(action, cx);
-                        },
-                    ))
-                    .child(toggle(
-                        "check-updates",
-                        settings.check_updates,
-                        |s, v| {
-                            s.check_updates = v;
-                        },
-                        theme,
-                    )),
-                theme,
-            )],
-        ))
+        .child(updates_group(settings, theme, cx))
         .when(cfg!(target_os = "macos"), |d| {
             d.child(group(
                 "Command line",

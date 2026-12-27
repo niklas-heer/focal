@@ -1,0 +1,22 @@
+#!/bin/bash
+# Start the packaged Linux app on the oldest systems the README names, in
+# containers that hold only the libraries it lists. Needs Docker or Podman:
+#   scripts/check-linux-archive build/release/focal-<version>-linux-x86_64.tar.xz
+set -euo pipefail
+
+archive="$(realpath "${1:?Usage: scripts/check-linux-archive ARCHIVE}")"
+engine=
+for candidate in docker podman; do
+  if "$candidate" info >/dev/null 2>&1; then engine="$candidate"; break; fi
+done
+[[ -n "$engine" ]] || { echo "Neither Docker nor Podman works here" >&2; exit 69; }
+
+for image in debian:12 ubuntu:22.04; do
+  echo "Starting Focal on $image"
+  "$engine" run --rm -v "$archive:/focal.tar.xz:ro" "docker.io/library/$image" bash -c '
+    set -e
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends xz-utils libxcb1 libxkbcommon0 libxkbcommon-x11-0 >/dev/null 2>&1
+    tar -xf /focal.tar.xz -C /tmp
+    /tmp/focal/focal --version'
+done

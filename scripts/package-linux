@@ -2,6 +2,9 @@
 # Build a Linux release archive of Focal into build/release:
 #   build/release/focal-<version>-linux-<arch>.tar.xz
 #   build/release/focal-<version>-linux-<arch>.tar.xz.sha256
+#
+# Zig links against an old glibc, so the archive also starts on Debian 12,
+# Ubuntu 22.04 and other systems older than the one that builds it.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,14 +16,30 @@ arch="$(uname -m)"
 artifacts="build/release"
 archive="$artifacts/focal-$version-linux-$arch.tar.xz"
 
-cargo build --release -p focal
+target="$arch-unknown-linux-gnu"
+glibc=2.28
+
+# Install only these two tools, whatever else mise knows about.
+zig=(zig@0.16.0 github:rust-cross/cargo-zigbuild@0.23.4)
+mise install "${zig[@]}"
+# The build system's own libxcb and libxkbcommon may need a newer glibc than
+# the target; the user's system brings its own, so the linker lets that pass.
+mise x "${zig[@]}" -- cargo-zigbuild rustc --locked --release -p focal --bin focal \
+  --target "$target.$glibc" -- -C link-arg=-Wl,--allow-shlib-undefined
+
+binary="${CARGO_TARGET_DIR:-target}/$target/release/focal"
+newest="$(readelf --version-info "$binary" | grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' | sort -Vu | tail -1)"
+if [[ -z "$newest" || "$(printf '%s\n' "$newest" "$glibc" | sort -V | tail -1)" != "$glibc" ]]; then
+  echo "$binary needs glibc ${newest:-unknown}; expected $glibc or older" >&2
+  exit 1
+fi
 
 staging="$(mktemp -d "${TMPDIR:-/tmp}/focal-linux-pkg.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 
 bundle="$staging/focal"
 mkdir -p "$bundle"
-install -m755 target/release/focal "$bundle/focal"
+install -m755 "$binary" "$bundle/focal"
 install -m644 packaging/focal.desktop "$bundle/focal.desktop"
 install -m644 docs/images/icon.png "$bundle/focal.png"
 install -m644 LICENSE "$bundle/LICENSE"

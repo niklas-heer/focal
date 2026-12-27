@@ -222,9 +222,7 @@ fn open_window(
             Content::File(document, text)
         }
         None => match untitled {
-            Untitled::Welcome => {
-                Content::File(Document::untitled(), crate::welcome::TEXT.to_owned())
-            }
+            Untitled::Welcome => Content::File(Document::untitled(), crate::welcome::text()),
             // Piped text is in no file yet: it is unsaved from the start.
             Untitled::Text(Some(text)) if !text.is_empty() => {
                 Content::File(Document::unsaved(), text)
