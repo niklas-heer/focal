@@ -49,6 +49,8 @@ jobs:
       - uses: jdx/mise-action@v4
       - uses: Swatinem/rust-cache@v2
       - run: scripts/package-linux
+      - name: Start the app on the oldest supported systems
+        run: scripts/check-linux-archive build/release/focal-*-linux-x86_64.tar.xz
       - name: Upload Linux release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

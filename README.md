@@ -64,7 +64,7 @@ tar -xf focal-*-linux-x86_64.tar.xz
 ./focal/install.sh
 ```
 
-The download runs on 64-bit Intel and AMD systems with glibc 2.28 or later, such as Debian 12, Ubuntu 22.04 and newer. To update, download the new version and run its installer again.
+The download runs on 64-bit Intel and AMD systems with glibc 2.28 or later, such as Debian 12, Ubuntu 22.04 and newer. It needs a Vulkan driver, `libxcb`, `libxkbcommon` and `libxkbcommon-x11`, which most desktops already have (on Debian and Ubuntu: `libxcb1`, `libxkbcommon0` and `libxkbcommon-x11-0`). To update, download the new version and run its installer again.
 
 This installs the `focal` binary, desktop entry (`focal.desktop`), and icon into `~/.local` (pass `--prefix /usr` with `sudo` for a system-wide install).
 

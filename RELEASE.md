@@ -1,6 +1,6 @@
 # Releasing Focal
 
-macOS releases are prepared on the Mac that holds the Developer ID certificate and the Sparkle key, and published to this repository's GitHub Releases by hand. Once a release is published, the `Release Linux` GitHub Actions workflow automatically builds `focal-<version>-linux-x86_64.tar.xz` and its `.sha256` and attaches both to that release. `scripts/package-linux` links with Zig against glibc 2.28, so the archive also starts on systems older than the runner, and it fails if the binary needs a newer glibc.
+macOS releases are prepared on the Mac that holds the Developer ID certificate and the Sparkle key, and published to this repository's GitHub Releases by hand. Once a release is published, the `Release Linux` GitHub Actions workflow automatically builds `focal-<version>-linux-x86_64.tar.xz` and its `.sha256` and attaches both to that release. `scripts/package-linux` links with Zig against glibc 2.28, so the archive also starts on systems older than the runner, and it fails if the binary needs a newer glibc. Before the upload, `scripts/check-linux-archive` starts the packaged app on Debian 12 and Ubuntu 22.04.
 
 ## Prerequisites
 
