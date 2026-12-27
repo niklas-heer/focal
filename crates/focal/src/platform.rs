@@ -17,6 +17,15 @@ use macos as imp;
 /// Wayland `app_id` and desktop entry stem (`focal.desktop`).
 pub const APP_ID: &str = "focal";
 
+/// A shortcut as this system writes it, for texts that name one.
+pub const fn shortcut(mac: &'static str, linux: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") {
+        mac
+    } else {
+        linux
+    }
+}
+
 /// Menu label for revealing the open file in the OS file manager.
 #[cfg(target_os = "macos")]
 pub const REVEAL_LABEL: &str = "Show in Finder";

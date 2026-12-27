@@ -3647,7 +3647,10 @@ impl Editor {
                 .text_size(px(self.typography.size))
                 .line_height(relative(1.6))
                 .text_color(theme.marker)
-                .child("Write, or ⌘O to open a file")
+                .child(format!(
+                    "Write, or {} to open a file",
+                    crate::platform::shortcut("⌘O", "Ctrl+O")
+                ))
         });
         div()
             .w_full()

@@ -7,7 +7,25 @@ use gpui_kit::App;
 use crate::instance::Request;
 use crate::windows;
 
-pub const TEXT: &str = include_str!("../../../examples/welcome.md");
+const TEXT: &str = include_str!("../../../examples/welcome.md");
+
+/// The Welcome text with this system's shortcuts.
+pub fn text() -> String {
+    if cfg!(target_os = "macos") {
+        TEXT.to_owned()
+    } else {
+        for_linux(TEXT)
+    }
+}
+
+/// The text is written for the Mac: Linux uses Ctrl for ⌘, and its installer
+/// has already put the `focal` command in place.
+fn for_linux(text: &str) -> String {
+    text.replace("⇧⌘", "Ctrl+Shift+")
+        .replace('⌘', "Ctrl+")
+        .replace("In Terminal, ", "In a terminal, ")
+        .replace(" Settings can install the `focal` command.", "")
+}
 
 /// A request for a new untitled document holding the Welcome text.
 pub fn request() -> Request {
@@ -27,7 +45,23 @@ mod tests {
     use focal_core::analysis::{LineKind, analyze};
     use focal_core::blocks::{DiagramLanguage, diagram_blocks, math_blocks};
 
-    use super::TEXT;
+    use super::{TEXT, for_linux};
+
+    #[test]
+    fn linux_gets_its_own_shortcuts() {
+        let text = for_linux(TEXT);
+        for mac in ["⌘", "⇧", "⌥", "⌃", "Settings can install"] {
+            assert!(!text.contains(mac), "{mac}");
+        }
+        for linux in [
+            "| Bold | Ctrl+B |",
+            "Ctrl+1 to Ctrl+6",
+            "- Ctrl+Shift+O goes",
+            "- Ctrl+, opens",
+        ] {
+            assert!(text.contains(linux), "{linux}");
+        }
+    }
 
     #[test]
     fn the_welcome_document_parses_into_its_blocks() {

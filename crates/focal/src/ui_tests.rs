@@ -3200,7 +3200,12 @@ fn the_empty_notes_tab_explains_itself(cx: &mut TestAppContext) {
             .label()
             .unwrap_or_default()
             .to_owned();
-        assert!(label.contains("Add Note (⌥⌘M)"), "{label}");
+        let keys = if cfg!(target_os = "macos") {
+            "Add Note (⌥⌘M)"
+        } else {
+            "Add Note (Ctrl+Alt+M)"
+        };
+        assert!(label.contains(keys), "{label}");
         assert!(label.contains("new.review.md"), "{label}");
     });
 }
@@ -3721,7 +3726,7 @@ fn an_empty_untitled_document_shows_a_placeholder_until_typing(cx: &mut TestAppC
 
 #[gpui_kit::test]
 fn the_welcome_document_closes_without_asking(cx: &mut TestAppContext) {
-    let (_, workspace) = open_document(cx, Document::untitled(), crate::welcome::TEXT);
+    let (_, workspace) = open_document(cx, Document::untitled(), &crate::welcome::text());
     let editor = workspace.read_with(cx, |w, _| w.editor().clone());
     editor.read_with(cx, |e, _| assert!(!e.asks_before_closing()));
 }
