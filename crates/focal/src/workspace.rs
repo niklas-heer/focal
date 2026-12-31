@@ -38,15 +38,15 @@ actions!(focal, [ToggleSidebar, GoBack, Minimize, Zoom]);
 pub fn bind_keys(cx: &mut App) {
     keys::bind_keys(cx);
     cx.bind_keys([
-        KeyBinding::new("secondary-m", Minimize, None),
-        KeyBinding::new("secondary-alt-i", ToggleInfo, None),
-        KeyBinding::new("secondary-alt-o", ToggleOutline, None),
-        KeyBinding::new("secondary-shift-l", ToggleDarkMode, None),
+        KeyBinding::new(secondary!("m"), Minimize, None),
+        KeyBinding::new(secondary!("alt-i"), ToggleInfo, None),
+        KeyBinding::new(secondary!("alt-o"), ToggleOutline, None),
+        KeyBinding::new(secondary!("shift-l"), ToggleDarkMode, None),
         #[cfg(target_os = "macos")]
         KeyBinding::new("ctrl-cmd-s", ToggleSidebar, None),
         #[cfg(not(target_os = "macos"))]
         KeyBinding::new("ctrl-alt-s", ToggleSidebar, None),
-        KeyBinding::new("secondary-[", GoBack, None),
+        KeyBinding::new(secondary!("["), GoBack, None),
     ]);
 }
 

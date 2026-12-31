@@ -28,7 +28,7 @@ impl Global for AboutWindow {}
 pub fn init(cx: &mut App) {
     cx.set_global(AboutWindow(None));
     cx.bind_keys([
-        KeyBinding::new("secondary-w", CloseAbout, Some(CONTEXT)),
+        KeyBinding::new(secondary!("w"), CloseAbout, Some(CONTEXT)),
         KeyBinding::new("escape", CloseAbout, Some(CONTEXT)),
     ]);
 }

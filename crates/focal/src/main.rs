@@ -1,6 +1,21 @@
 //! `focal`: open a Markdown file from the terminal in a calm, live-rendered
 //! editor window.
 
+/// A shortcut with the platform's main modifier: Command on macOS, Control
+/// elsewhere. `KeyBinding::new` panics on GPUI's own `secondary-` alias.
+#[cfg(target_os = "macos")]
+macro_rules! secondary {
+    ($keys:literal) => {
+        concat!("cmd-", $keys)
+    };
+}
+#[cfg(not(target_os = "macos"))]
+macro_rules! secondary {
+    ($keys:literal) => {
+        concat!("ctrl-", $keys)
+    };
+}
+
 mod about;
 mod accessibility;
 mod bar;

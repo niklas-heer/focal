@@ -24,13 +24,13 @@ const CONTEXT: &str = "FocalFind";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("secondary-f", Find, None),
+        KeyBinding::new(secondary!("f"), Find, None),
         // GPUI Kit's inputs take the find shortcut for their own search; the
         // find bar's fields open the find bar instead.
-        KeyBinding::new("secondary-f", Find, Some("FocalFind > Input")),
-        KeyBinding::new("secondary-alt-f", FindAndReplace, None),
-        KeyBinding::new("secondary-g", FindNext, None),
-        KeyBinding::new("secondary-shift-g", FindPrevious, None),
+        KeyBinding::new(secondary!("f"), Find, Some("FocalFind > Input")),
+        KeyBinding::new(secondary!("alt-f"), FindAndReplace, None),
+        KeyBinding::new(secondary!("g"), FindNext, None),
+        KeyBinding::new(secondary!("shift-g"), FindPrevious, None),
         KeyBinding::new("escape", FindBarDismiss, Some("FocalFind > Input")),
     ]);
 }

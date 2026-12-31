@@ -61,6 +61,7 @@ That is inside the design's 8 ms keystroke budget without incremental parsing. I
 5. **Absolutely positioned children need explicit insets.** Without `top_0()`/`left_0()`, Taffy placed the per-row overlay canvases after the text, which put every row's hit-test bounds one row too low. Clicks and drags landed a line above where they should; fixed.
 6. **Revealing markers reflows text under the pointer.** While dragging a selection, only the markers at the caret are revealed; the whole selection reveals on mouse-up.
 7. **`==highlight==` is not in pulldown-cmark 0.13.** The earlier parser decision assumed it was. The spike finds it inside text events, which misses a highlight split across events.
+8. **`KeyBinding::new` panics on `secondary-`** since GPUI Kit 0.10 (`gpui-pre` 0.3.12, found 2026-12-31). The code compiles, and the app stops at startup. Write `secondary!("s")` (`main.rs`) for the platform's main modifier; `KeyBinding::load`, `window.press` in tests and `Keystroke::parse_with_os` still take the alias.
 
 ## What GPUI does not give Focal (compared with AppKit)
 

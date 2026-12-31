@@ -474,16 +474,16 @@ pub fn init(cx: &mut App) {
     .detach();
     let context = Some(SETTINGS_CONTEXT);
     cx.bind_keys([
-        KeyBinding::new("secondary-,", OpenSettings, None),
-        KeyBinding::new("secondary-w", CloseSettings, context),
+        KeyBinding::new(secondary!(","), OpenSettings, None),
+        KeyBinding::new(secondary!("w"), CloseSettings, context),
         KeyBinding::new("escape", CloseSettings, context),
-        KeyBinding::new("secondary-1", ShowPane(0), context),
-        KeyBinding::new("secondary-2", ShowPane(1), context),
-        KeyBinding::new("secondary-3", ShowPane(2), context),
-        KeyBinding::new("secondary-4", ShowPane(3), context),
-        KeyBinding::new("secondary-5", ShowPane(4), context),
-        KeyBinding::new("secondary-shift-]", NextPane, context),
-        KeyBinding::new("secondary-shift-[", PreviousPane, context),
+        KeyBinding::new(secondary!("1"), ShowPane(0), context),
+        KeyBinding::new(secondary!("2"), ShowPane(1), context),
+        KeyBinding::new(secondary!("3"), ShowPane(2), context),
+        KeyBinding::new(secondary!("4"), ShowPane(3), context),
+        KeyBinding::new(secondary!("5"), ShowPane(4), context),
+        KeyBinding::new(secondary!("shift-]"), NextPane, context),
+        KeyBinding::new(secondary!("shift-["), PreviousPane, context),
         KeyBinding::new("ctrl-tab", NextPane, context),
         KeyBinding::new("ctrl-shift-tab", PreviousPane, context),
     ]);
@@ -502,9 +502,9 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &SmallerText, cx| update(cx, |s| s.text_size = s.text_size.step(false)));
     cx.on_action(|_: &DefaultTextSize, cx| update(cx, |s| s.text_size = TextSize::default()));
     cx.bind_keys([
-        KeyBinding::new("secondary-=", BiggerText, None),
-        KeyBinding::new("secondary-+", BiggerText, None),
-        KeyBinding::new("secondary--", SmallerText, None),
+        KeyBinding::new(secondary!("="), BiggerText, None),
+        KeyBinding::new(secondary!("+"), BiggerText, None),
+        KeyBinding::new(secondary!("-"), SmallerText, None),
     ]);
 }
 

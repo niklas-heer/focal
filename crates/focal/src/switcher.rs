@@ -31,8 +31,8 @@ const SHOWN: usize = 12;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("secondary-p", QuickOpen, None),
-        KeyBinding::new("secondary-shift-o", GoToHeading, None),
+        KeyBinding::new(secondary!("p"), QuickOpen, None),
+        KeyBinding::new(secondary!("shift-o"), GoToHeading, None),
         KeyBinding::new("up", SwitcherUp, Some(CONTEXT)),
         KeyBinding::new("down", SwitcherDown, Some(CONTEXT)),
         KeyBinding::new("enter", SwitcherConfirm, Some(CONTEXT)),
