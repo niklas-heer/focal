@@ -125,7 +125,7 @@ mod tests {
         let written = std::process::Command::new("/bin/sh")
             .args([
                 "-c",
-                r##"printf '#!/bin/sh\n%s\n' "$1" >"$0" && chmod 755 "$0""##,
+                r#"printf '#!/bin/sh\n%s\n' "$1" >"$0" && chmod 755 "$0""#,
             ])
             .arg(&tool)
             .arg(script)
