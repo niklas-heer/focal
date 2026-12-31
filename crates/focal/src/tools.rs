@@ -113,15 +113,25 @@ pub fn run(tool: &Path, args: &[&str], input: &str, timeout: Duration) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt as _;
 
     fn fake_tool(name: &str, script: &str) -> (PathBuf, PathBuf) {
         let dir = std::env::temp_dir().join(format!("focal-tools-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let tool = dir.join(name);
-        std::fs::write(&tool, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // A shell writes the file. If this process did, a tool that another
+        // test starts at that moment would inherit the open file, and Linux
+        // refuses to run a file that is open for writing.
+        let written = std::process::Command::new("/bin/sh")
+            .args([
+                "-c",
+                r##"printf '#!/bin/sh\n%s\n' "$1" >"$0" && chmod 755 "$0""##,
+            ])
+            .arg(&tool)
+            .arg(script)
+            .status()
+            .unwrap();
+        assert!(written.success());
         (dir, tool)
     }
 
