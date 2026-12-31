@@ -20,8 +20,8 @@ actions!(focal, [NewWindow, OpenFiles]);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("secondary-n", NewWindow, None),
-        KeyBinding::new("secondary-o", OpenFiles, None),
+        KeyBinding::new(secondary!("n"), NewWindow, None),
+        KeyBinding::new(secondary!("o"), OpenFiles, None),
     ]);
 }
 

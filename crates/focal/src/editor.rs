@@ -313,54 +313,54 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-home", SelectDocStart, context),
         #[cfg(not(target_os = "macos"))]
         KeyBinding::new("ctrl-shift-end", SelectDocEnd, context),
-        KeyBinding::new("secondary-a", SelectAll, context),
+        KeyBinding::new(secondary!("a"), SelectAll, context),
         KeyBinding::new("enter", Newline, context),
         KeyBinding::new("shift-enter", PlainNewline, context),
         KeyBinding::new("tab", Indent, context),
         KeyBinding::new("shift-tab", Outdent, context),
-        KeyBinding::new("secondary-c", Copy, context),
-        KeyBinding::new("secondary-x", Cut, context),
-        KeyBinding::new("secondary-v", Paste, context),
-        KeyBinding::new("secondary-alt-shift-v", PasteAsPlainText, context),
-        KeyBinding::new("secondary-alt-down", NextChange, context),
-        KeyBinding::new("secondary-alt-up", PreviousChange, context),
-        KeyBinding::new("secondary-alt-m", AddNote, context),
+        KeyBinding::new(secondary!("c"), Copy, context),
+        KeyBinding::new(secondary!("x"), Cut, context),
+        KeyBinding::new(secondary!("v"), Paste, context),
+        KeyBinding::new(secondary!("alt-shift-v"), PasteAsPlainText, context),
+        KeyBinding::new(secondary!("alt-down"), NextChange, context),
+        KeyBinding::new(secondary!("alt-up"), PreviousChange, context),
+        KeyBinding::new(secondary!("alt-m"), AddNote, context),
         KeyBinding::new("escape", CancelNote, Some("FocalNote > Input")),
         // Only while changes show, with Focal's own keys, and nothing else
         // (the find bar, a cell, Vim or Helix) wants Esc.
         KeyBinding::new("escape", DismissChanges, Some("FocalEditor && changes")),
-        KeyBinding::new("secondary-z", Undo, context),
-        KeyBinding::new("secondary-shift-z", Redo, context),
-        KeyBinding::new("secondary-s", Save, context),
-        KeyBinding::new("secondary-b", Bold, context),
-        KeyBinding::new("secondary-i", Italic, context),
-        KeyBinding::new("secondary-shift-h", Highlight, context),
-        KeyBinding::new("secondary-alt-r", ShowInFinder, context),
-        KeyBinding::new("secondary-shift-x", Strikethrough, context),
-        KeyBinding::new("secondary-e", InlineCode, context),
-        KeyBinding::new("secondary-k", InsertLink, context),
-        KeyBinding::new("secondary-shift-e", ExportHtml, context),
+        KeyBinding::new(secondary!("z"), Undo, context),
+        KeyBinding::new(secondary!("shift-z"), Redo, context),
+        KeyBinding::new(secondary!("s"), Save, context),
+        KeyBinding::new(secondary!("b"), Bold, context),
+        KeyBinding::new(secondary!("i"), Italic, context),
+        KeyBinding::new(secondary!("shift-h"), Highlight, context),
+        KeyBinding::new(secondary!("alt-r"), ShowInFinder, context),
+        KeyBinding::new(secondary!("shift-x"), Strikethrough, context),
+        KeyBinding::new(secondary!("e"), InlineCode, context),
+        KeyBinding::new(secondary!("k"), InsertLink, context),
+        KeyBinding::new(secondary!("shift-e"), ExportHtml, context),
         // ⌘P / Ctrl+P opens Quick Open, as in code editors.
-        KeyBinding::new("secondary-alt-p", Print, context),
-        KeyBinding::new("secondary-alt-shift-c", CopyHtml, context),
-        KeyBinding::new("secondary-enter", OpenLink, context),
-        KeyBinding::new("secondary-y", ViewImage, context),
-        KeyBinding::new("secondary-0", SetHeading(0), context),
-        KeyBinding::new("secondary-1", SetHeading(1), context),
-        KeyBinding::new("secondary-2", SetHeading(2), context),
-        KeyBinding::new("secondary-3", SetHeading(3), context),
-        KeyBinding::new("secondary-4", SetHeading(4), context),
-        KeyBinding::new("secondary-5", SetHeading(5), context),
-        KeyBinding::new("secondary-6", SetHeading(6), context),
-        KeyBinding::new("secondary-d", ToggleFocusMode, context),
-        KeyBinding::new("secondary-w", CloseWindow, context),
-        KeyBinding::new("secondary-q", Quit, None),
+        KeyBinding::new(secondary!("alt-p"), Print, context),
+        KeyBinding::new(secondary!("alt-shift-c"), CopyHtml, context),
+        KeyBinding::new(secondary!("enter"), OpenLink, context),
+        KeyBinding::new(secondary!("y"), ViewImage, context),
+        KeyBinding::new(secondary!("0"), SetHeading(0), context),
+        KeyBinding::new(secondary!("1"), SetHeading(1), context),
+        KeyBinding::new(secondary!("2"), SetHeading(2), context),
+        KeyBinding::new(secondary!("3"), SetHeading(3), context),
+        KeyBinding::new(secondary!("4"), SetHeading(4), context),
+        KeyBinding::new(secondary!("5"), SetHeading(5), context),
+        KeyBinding::new(secondary!("6"), SetHeading(6), context),
+        KeyBinding::new(secondary!("d"), ToggleFocusMode, context),
+        KeyBinding::new(secondary!("w"), CloseWindow, context),
+        KeyBinding::new(secondary!("q"), Quit, None),
         #[cfg(target_os = "macos")]
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, context),
         KeyBinding::new("escape", CellExit, Some(CELL_CONTEXT)),
         // The document's undo, not the input's: a cell edit rewrites the table.
-        KeyBinding::new("secondary-z", Undo, Some(CELL_CONTEXT)),
-        KeyBinding::new("secondary-shift-z", Redo, Some(CELL_CONTEXT)),
+        KeyBinding::new(secondary!("z"), Undo, Some(CELL_CONTEXT)),
+        KeyBinding::new(secondary!("shift-z"), Redo, Some(CELL_CONTEXT)),
         KeyBinding::new("tab", CellNext, Some(CELL_CONTEXT)),
         KeyBinding::new("shift-tab", CellPrevious, Some(CELL_CONTEXT)),
         KeyBinding::new("enter", CellBelow, Some(CELL_CONTEXT)),
@@ -3095,7 +3095,7 @@ impl Editor {
             Hit::Text { offset } => offset,
         };
         self.grid = None;
-        if event.modifiers.secondary() && self.follow_link(offset, cx) {
+        if event.modifiers.secondary(cx) && self.follow_link(offset, cx) {
             return;
         }
         let granularity = match event.click_count {
@@ -4897,7 +4897,7 @@ impl Render for Editor {
                 }
             })
             .key_context({
-                let mut context = gpui_kit::KeyContext::new_with_defaults();
+                let mut context = gpui_kit::KeyContext::new_with_defaults(cx.platform_info().os);
                 context.add(CONTEXT);
                 if self.dismissable_changes()
                     && self.modal.is_none()

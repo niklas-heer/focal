@@ -20,7 +20,7 @@ const CONTEXT: &str = "FocalKeys";
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", CloseEditingKeys, Some(CONTEXT)),
-        KeyBinding::new("secondary-w", CloseEditingKeys, Some(CONTEXT)),
+        KeyBinding::new(secondary!("w"), CloseEditingKeys, Some(CONTEXT)),
     ]);
 }
 
